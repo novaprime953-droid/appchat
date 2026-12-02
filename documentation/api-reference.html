@@ -1,0 +1,2714 @@
+<!doctype html>
+<html lang="en">
+
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>PHP API endpoint reference — AppChat</title>
+  <link rel="stylesheet" href="assets/documentation.css?v=20260919">
+</head>
+
+<body>
+  <aside><strong>AppChat reference</strong><a href="index.html">Installation guide</a><a
+      href="customization.html">Customization</a><a href="backend-deployment.html">Production deployment</a><a
+      href="gamepix.html">GamePix games</a><a href="third-party-services.html">Third-party costs</a><a
+      href="api-reference.html">PHP API</a><a href="socket-events.html">Socket.IO events</a><a
+      href="operations.html">Operations & troubleshooting</a><a href="configuration.html">Flutter configuration</a><a
+      href="ios-release.html">iOS release</a><a href="admin-permissions.html">Admin permissions</a><a
+      href="webview-maintenance.html">WebView maintenance</a><a href="visual-walkthroughs.html">Visual
+      walkthroughs</a><input id="search" aria-label="Search this reference" placeholder="Search this reference">
+    <nav id="toc"></nav>
+  </aside>
+  <main>
+    <section>
+      <h1>PHP API endpoint reference</h1>
+      <p>Reference for the files delivered in Main_File. Documentation updated 22 September 2026. Examples use fictional
+        IDs and balances; replace them with values from your installation.</p>
+    </section>
+    <section id="protocol">
+      <h2>Protocol, authentication and errors</h2>
+      <p>Base URL is your configured public PHP origin/path, followed by <code>/api/{controller}/{method}</code>. For
+        example <code>https://api.example.com/api/room/index</code>. Omit <code>/index</code> to call a controller's
+        index method. Names below retain the case used by Flutter; the router normalizes routes to lowercase.</p>
+      <p><strong>Use POST for every JSON API route below.</strong> Read operations also use POST. Send JSON with
+        <code>Content-Type: application/json</code> or form data. Fields are body parameters, not query parameters.
+        There is no REST PUT/PATCH/DELETE contract for these controllers. Some handlers do not reject other verbs, but
+        that is not a supported integration contract.</p>
+      <p>Inspect the JSON <code>code</code>, not just HTTP status: the router returns HTTP 200 even when the body
+        reports 400, 401, 403, 404 or 500. Success is <code>code:200</code>, <code>err:null</code>,
+        <code>msg:null</code>, and endpoint-specific <code>data</code>. Empty data can become null. Error text may be
+        localized by <code>lang</code> or Accept-Language. The room entry route also returns code 200 with
+        data.state=bad_password or banned; check that state.</p>
+      <div class="table-scroll">
+        <table>
+          <thead>
+            <tr>
+              <th>Header</th>
+              <th>When</th>
+              <th>Value</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><code>API-KEY</code></td>
+              <td>Send on every API request</td>
+              <td>Same value as backend API_KEY</td>
+            </tr>
+            <tr>
+              <td><code>Auth-Token</code></td>
+              <td>Mobile protected calls</td>
+              <td>Token from auth/index or auth/loginById; X-Auth-Token or Authorization: Bearer also accepted</td>
+            </tr>
+            <tr>
+              <td><code>Admin-Token</code></td>
+              <td>Admin protected calls</td>
+              <td>admin_token from admin/login; X-Admin-Token or admin cookie also accepted</td>
+            </tr>
+            <tr>
+              <td><code>Content-Type</code></td>
+              <td>JSON requests</td>
+              <td><code>application/json</code></td>
+            </tr>
+            <tr>
+              <td><code>Accept-Language</code></td>
+              <td>Optional</td>
+              <td>en or another supported language</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <p>Public client routes are auth/index, auth/loginById, helper/index and helper/config. admin/login needs admin
+        credentials but no existing session. All other mobile calls should use a valid mobile token. An API key is an
+        app identifier and is embedded in mobile builds; it is not an administrator credential. <strong>Implementation
+          caveat:</strong> this router removes the api prefix before rechecking it, so its generic prefix-based
+        authentication checks are not a reliable enforcement boundary. Individual controllers perform differing checks.
+        These documented authentication requirements describe correct client use, not a security guarantee.</p>
+      <p>All calls can include optional <code>lang:string</code> and <code>device_id:string</code>. A device ID supplied
+        with a mobile token must match its stored device. Do not pass the mobile token as body <code>token</code> to
+        payment/pay: that field is the purchase receipt. Use Auth-Token there.</p>
+      <p>Field notation: <strong>!</strong> means required for the intended operation; <strong>?</strong> means optional
+        with the stated default. An alternate identifier satisfies a required identifier. This is a client contract:
+        legacy handlers do not validate every field. IDs in examples must be obtained from your own list responses.
+        Nested objects in example responses are deliberately abbreviated projections; see the resource dictionary. These
+        are source-derived examples, not recorded production responses.</p>
+      <pre><code>curl -X POST &quot;https://api.example.com/api/live/sendGift&quot; \
+  -H &quot;API-KEY: YOUR_API_KEY&quot; \
+  -H &quot;Auth-Token: YOUR_SESSION_TOKEN&quot; \
+  -H &quot;Content-Type: application/json&quot; \
+  --data &#x27;{&quot;rid&quot;:7,&quot;gift&quot;:1,&quot;count&quot;:1,&quot;toUsers&quot;:&quot;43&quot;}&#x27;</code></pre>
+    </section>
+    <section id="resources">
+      <h2>Resource dictionary</h2>
+      <p>All timestamps stored as SQL date strings use UTC unless stated otherwise. SQL numeric values from uncast list
+        rows can be strings; Flutter models accept them. Image resources are null or
+        <code>{"network":"https://…"}</code>; avatars can also contain a frame.</p>
+      <div class="table-scroll">
+        <table>
+          <thead>
+            <tr>
+              <th>Resource</th>
+              <th>Fields / interpretation</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>User</td>
+              <td>uid:int; name:string; pos,type,state,rule:int; avatar,bg,theme,entry,profile_frame:image|null;
+                comment,country:string; birthday,username,email,deviceId,fmcToken,created_at:string|null;
+                coins,diamond:int; dollar_earnings:number;
+                total_points,gifter_points_total,anchor_points_total,recharge_points_total:int;
+                followers_count,following_count,posts_count,gift_sent_count,gift_received_count,visiters_count,view_count,is_online,online_rid,banned:int;
+                vip:VIP|null; levels:map; medals:list; button:string; equipment fields and guild/room summaries. Retain
+                original key spellings.</td>
+            </tr>
+            <tr>
+              <td>Room</td>
+              <td>id,uid,type,state,start,ts,usersCount,coin_number,total_points,isPassword,carizma,my_rule:int;
+                title,created_at:string; bg,icon:image|null; owner:User|null; seats:Seat[]; red_box:Box[];
+                rocket_level:object|null. Enter/start adds agora_channel:string, agora_uid:int, user_sw_token:string
+                inside room.</td>
+            </tr>
+            <tr>
+              <td>Seat</td>
+              <td>pos:int (zero-based); score:int; isHost:bool; percentageSize:1; user:User|null;
+                mute,cam_state,state:int.</td>
+            </tr>
+            <tr>
+              <td>VIP</td>
+              <td>id,num,state,price,renewal_price,days,expire_at,active:int; expire_at is Unix seconds;
+                icon,profile_frame,bg,entry_effect,name_entry_effect,frame,bubble,color:string; privileges:array of
+                id/shop_item/icon/state/type/name. Package listing additionally includes ownership/remaining-time
+                fields.</td>
+            </tr>
+            <tr>
+              <td>Level</td>
+              <td>lvl,nextLevelUp,progress,total:int; icon:string; user levels map contains
+                consumption,gifter,charge,anchor.</td>
+            </tr>
+            <tr>
+              <td>Box</td>
+              <td>
+                id,type,rid,liveuid,uid,coins,coins_remaining,people,people_claimed_count,usersCount,is_claimed,seconds,remaining_seconds:int;
+                expired_at,created_at:string; user:User|null; reward:int when claimed.</td>
+            </tr>
+            <tr>
+              <td>Message</td>
+              <td>id,chat_id,uid:int; content and uploaded media URL fields; state/target_state indicate local and
+                recipient status; reactions:array; user:User. Read events identify messages with message_ids and
+                state=2.</td>
+            </tr>
+            <tr>
+              <td>Store item</td>
+              <td>Catalog ID identifies what to buy; backpack inventory ID identifies what to equip. Item type follows
+                store_items.type, with 0 frame and 2 entrance effect. Price, currency, duration and image/animation
+                values come from the catalogue, not client input.</td>
+            </tr>
+            <tr>
+              <td>Raw management rows</td>
+              <td>admin/table returns database columns for the selected allowed table. Fields and edit permissions are
+                listed in the management catalogue below. Do not expose admin responses or secret settings in a mobile
+                UI.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+    <section id="api-auth">
+      <h2>Auth endpoints</h2>
+      <article class="endpoint" id="auth-index">
+        <h3>POST /api/auth/index</h3>
+        <p>Google account sign-in/registration</p>
+        <p><strong>Headers:</strong> API-KEY; no prior session; Content-Type: application/json.</p>
+        <p><strong>Request:</strong> provider:string! = google; googleid:string or email:string! (at least one);
+          name:string?=&#x27;&#x27;; auth_token:string?=&#x27;&#x27;; device_id:string?=&#x27;&#x27;;
+          platform:string?=&#x27;&#x27;</p>
+        <details>
+          <summary>Example success response</summary>
+          <pre><code>{
+  &quot;code&quot;: 200,
+  &quot;msg&quot;: null,
+  &quot;err&quot;: null,
+  &quot;data&quot;: {
+    &quot;token&quot;: &quot;SESSION_TOKEN&quot;,
+    &quot;web_token&quot;: &quot;WEB_TOKEN&quot;,
+    &quot;appPrefix&quot;: &quot;appchat&quot;,
+    &quot;socket_ip&quot;: &quot;socket.example.com&quot;,
+    &quot;socket_port&quot;: 443,
+    &quot;coins&quot;: 0,
+    &quot;diamond&quot;: 0,
+    &quot;user&quot;: {
+      &quot;uid&quot;: 42,
+      &quot;name&quot;: &quot;Demo&quot;
+    }
+  }
+}</code></pre>
+        </details>
+        <p><strong>Handler errors:</strong> <code>unsupported_auth_provider</code>. See protocol for the error envelope;
+          downstream/database errors can also occur.</p>
+      </article>
+      <article class="endpoint" id="auth-loginById">
+        <h3>POST /api/auth/loginById</h3>
+        <p>Sign in with user ID or username and password</p>
+        <p><strong>Headers:</strong> API-KEY; no prior session; Content-Type: application/json.</p>
+        <p><strong>Request:</strong> id:string!; password:string!; device_id:string?=&#x27;&#x27;;
+          platform:string?=&#x27;&#x27;</p>
+        <details>
+          <summary>Example success response</summary>
+          <pre><code>{
+  &quot;code&quot;: 200,
+  &quot;msg&quot;: null,
+  &quot;err&quot;: null,
+  &quot;data&quot;: {
+    &quot;token&quot;: &quot;SESSION_TOKEN&quot;,
+    &quot;web_token&quot;: &quot;WEB_TOKEN&quot;,
+    &quot;appPrefix&quot;: &quot;appchat&quot;,
+    &quot;socket_ip&quot;: &quot;socket.example.com&quot;,
+    &quot;socket_port&quot;: 443,
+    &quot;coins&quot;: 0,
+    &quot;diamond&quot;: 0,
+    &quot;user&quot;: {
+      &quot;uid&quot;: 42,
+      &quot;name&quot;: &quot;Demo&quot;
+    }
+  }
+}</code></pre>
+        </details>
+        <p><strong>Handler errors:</strong> <code>login_error</code>, <code>login_required</code>. See protocol for the
+          error envelope; downstream/database errors can also occur.</p>
+      </article>
+      <article class="endpoint" id="auth-tokenLogin">
+        <h3>POST /api/auth/tokenLogin</h3>
+        <p>Refresh the authenticated session and Redis token mapping</p>
+        <p><strong>Headers:</strong> API-KEY; Auth-Token; Content-Type: application/json.</p>
+        <p><strong>Request:</strong> device_id:string? (must match login device when supplied)</p>
+        <details>
+          <summary>Example success response</summary>
+          <pre><code>{
+  &quot;code&quot;: 200,
+  &quot;msg&quot;: null,
+  &quot;err&quot;: null,
+  &quot;data&quot;: {
+    &quot;token&quot;: &quot;SESSION_TOKEN&quot;,
+    &quot;web_token&quot;: &quot;WEB_TOKEN&quot;,
+    &quot;appPrefix&quot;: &quot;appchat&quot;,
+    &quot;socket_ip&quot;: &quot;socket.example.com&quot;,
+    &quot;socket_port&quot;: 443,
+    &quot;coins&quot;: 0,
+    &quot;diamond&quot;: 0,
+    &quot;user&quot;: {
+      &quot;uid&quot;: 42
+    }
+  }
+}</code></pre>
+        </details>
+        <p><strong>Handler errors:</strong> <code>invalid_token</code>, <code>user_not_found</code>. See protocol for
+          the error envelope; downstream/database errors can also occur.</p>
+      </article>
+      <article class="endpoint" id="auth-update">
+        <h3>POST /api/auth/update</h3>
+        <p>Update the current profile and optionally password</p>
+        <p><strong>Headers:</strong> API-KEY; Auth-Token; Content-Type: application/json.</p>
+        <p><strong>Request:</strong> name,avatar,bg,country,comment,birthday,username,profile_frame,entry,theme:string?
+          (omitted fields unchanged; birthday YYYY-MM-DD); type:int?; new_password:string? (alias password, minimum 6
+          characters); old_password:string? (alias current_password, verified when supplied); confirm_password:string?
+          (alias password_confirmation, must match when supplied)</p>
+        <details>
+          <summary>Example success response</summary>
+          <pre><code>{
+  &quot;code&quot;: 200,
+  &quot;msg&quot;: null,
+  &quot;err&quot;: null,
+  &quot;data&quot;: {
+    &quot;user&quot;: {
+      &quot;uid&quot;: 42,
+      &quot;name&quot;: &quot;Demo&quot;
+    },
+    &quot;coins&quot;: 1000,
+    &quot;diamond&quot;: 0
+  }
+}</code></pre>
+        </details>
+        <p><strong>Handler errors:</strong> <code>invalid_token</code>, <code>user_not_found</code>. See protocol for
+          the error envelope; downstream/database errors can also occur.</p>
+      </article>
+      <article class="endpoint" id="auth-updateFcmToken">
+        <h3>POST /api/auth/updateFcmToken</h3>
+        <p>Set or clear push notification token</p>
+        <p><strong>Headers:</strong> API-KEY; Auth-Token; Content-Type: application/json.</p>
+        <p><strong>Request:</strong> fcm_token:string?=&#x27;&#x27; (alias fcmToken)</p>
+        <details>
+          <summary>Example success response</summary>
+          <pre><code>{
+  &quot;code&quot;: 200,
+  &quot;msg&quot;: null,
+  &quot;err&quot;: null,
+  &quot;data&quot;: {
+    &quot;updated&quot;: true
+  }
+}</code></pre>
+        </details>
+        <p><strong>Handler errors:</strong> <code>invalid_token</code>. See protocol for the error envelope;
+          downstream/database errors can also occur.</p>
+      </article>
+      <article class="endpoint" id="auth-logout">
+        <h3>POST /api/auth/logout</h3>
+        <p>Revoke current mobile token</p>
+        <p><strong>Headers:</strong> API-KEY; Auth-Token; Content-Type: application/json.</p>
+        <p><strong>Request:</strong> No endpoint-specific fields</p>
+        <details>
+          <summary>Example success response</summary>
+          <pre><code>{
+  &quot;code&quot;: 200,
+  &quot;msg&quot;: null,
+  &quot;err&quot;: null,
+  &quot;data&quot;: {
+    &quot;logout&quot;: true
+  }
+}</code></pre>
+        </details>
+      </article>
+      <article class="endpoint" id="auth-deleteAccount">
+        <h3>POST /api/auth/deleteAccount</h3>
+        <p>Soft-delete current account and revoke tokens</p>
+        <p><strong>Headers:</strong> API-KEY; Auth-Token; Content-Type: application/json.</p>
+        <p><strong>Request:</strong> No endpoint-specific fields</p>
+        <details>
+          <summary>Example success response</summary>
+          <pre><code>{
+  &quot;code&quot;: 200,
+  &quot;msg&quot;: null,
+  &quot;err&quot;: null,
+  &quot;data&quot;: {
+    &quot;deleted&quot;: true
+  }
+}</code></pre>
+        </details>
+        <p><strong>Handler errors:</strong> <code>invalid_token</code>. See protocol for the error envelope;
+          downstream/database errors can also occur.</p>
+      </article>
+      <article class="endpoint" id="auth-changlanguage">
+        <h3>POST /api/auth/changlanguage</h3>
+        <p>Save language; spelling retained for compatibility</p>
+        <p><strong>Headers:</strong> API-KEY; Auth-Token; Content-Type: application/json.</p>
+        <p><strong>Request:</strong> language:string?=en (alias lang)</p>
+        <details>
+          <summary>Example success response</summary>
+          <pre><code>{
+  &quot;code&quot;: 200,
+  &quot;msg&quot;: null,
+  &quot;err&quot;: null,
+  &quot;data&quot;: {
+    &quot;updated&quot;: true
+  }
+}</code></pre>
+        </details>
+      </article>
+    </section>
+    <section id="api-helper">
+      <h2>Helper endpoints</h2>
+      <article class="endpoint" id="helper-index">
+        <h3>POST /api/helper/index</h3>
+        <p>Alias of helper/config</p>
+        <p><strong>Headers:</strong> API-KEY; no prior session; Content-Type: application/json.</p>
+        <p><strong>Request:</strong> No endpoint-specific fields</p>
+        <details>
+          <summary>Example success response</summary>
+          <pre><code>{
+  &quot;code&quot;: 200,
+  &quot;msg&quot;: null,
+  &quot;err&quot;: null,
+  &quot;data&quot;: {
+    &quot;agora&quot;: &quot;AGORA_APP_ID&quot;,
+    &quot;agora_token_ttl&quot;: 3600,
+    &quot;socket_ip&quot;: &quot;socket.example.com&quot;,
+    &quot;socket_port&quot;: 443,
+    &quot;business&quot;: {}
+  }
+}</code></pre>
+        </details>
+      </article>
+      <article class="endpoint" id="helper-config">
+        <h3>POST /api/helper/config</h3>
+        <p>Fetch public client configuration</p>
+        <p><strong>Headers:</strong> API-KEY; no prior session; Content-Type: application/json.</p>
+        <p><strong>Request:</strong> No endpoint-specific fields</p>
+        <details>
+          <summary>Example success response</summary>
+          <pre><code>{
+  &quot;code&quot;: 200,
+  &quot;msg&quot;: null,
+  &quot;err&quot;: null,
+  &quot;data&quot;: {
+    &quot;agora&quot;: &quot;AGORA_APP_ID&quot;,
+    &quot;agora_token_ttl&quot;: 3600,
+    &quot;socket_ip&quot;: &quot;socket.example.com&quot;,
+    &quot;socket_port&quot;: 443,
+    &quot;business&quot;: {}
+  }
+}</code></pre>
+        </details>
+      </article>
+      <article class="endpoint" id="helper-getBanners">
+        <h3>POST /api/helper/getBanners</h3>
+        <p>Read active banners</p>
+        <p><strong>Headers:</strong> API-KEY; Auth-Token; Content-Type: application/json.</p>
+        <p><strong>Request:</strong> No endpoint-specific fields</p>
+        <details>
+          <summary>Example success response</summary>
+          <pre><code>{
+  &quot;code&quot;: 200,
+  &quot;msg&quot;: null,
+  &quot;err&quot;: null,
+  &quot;data&quot;: {
+    &quot;list&quot;: [],
+    &quot;banners&quot;: []
+  }
+}</code></pre>
+        </details>
+      </article>
+      <article class="endpoint" id="helper-levels">
+        <h3>POST /api/helper/levels</h3>
+        <p>Read level definitions</p>
+        <p><strong>Headers:</strong> API-KEY; Auth-Token; Content-Type: application/json.</p>
+        <p><strong>Request:</strong> type:string?=&#x27;&#x27; (empty all; consumption/gifter/charge/anchor); p:int?=1
+          (alias page); limit:int?=30 (1–100)</p>
+        <details>
+          <summary>Example success response</summary>
+          <pre><code>{
+  &quot;code&quot;: 200,
+  &quot;msg&quot;: null,
+  &quot;err&quot;: null,
+  &quot;data&quot;: {
+    &quot;list&quot;: []
+  }
+}</code></pre>
+        </details>
+      </article>
+      <article class="endpoint" id="helper-globalUploadFile">
+        <h3>POST /api/helper/globalUploadFile</h3>
+        <p>Request an upload plan; does not upload bytes</p>
+        <p><strong>Headers:</strong> API-KEY; Auth-Token; Content-Type: application/json.</p>
+        <p><strong>Request:</strong> extension:string?=jpg; filename:string? (default
+          file_&lt;timestamp&gt;.&lt;extension&gt;); folder:string?=uploads</p>
+        <details>
+          <summary>Example success response</summary>
+          <pre><code>{
+  &quot;code&quot;: 200,
+  &quot;msg&quot;: null,
+  &quot;err&quot;: null,
+  &quot;data&quot;: {
+    &quot;provider&quot;: &quot;server&quot;,
+    &quot;path&quot;: &quot;uploads/photo.jpg&quot;,
+    &quot;url&quot;: &quot;https://example.com/server_upload.php/uploads/photo.jpg?expires=123&amp;token=SIGNED&quot;,
+    &quot;upload_url&quot;: &quot;https://example.com/server_upload.php/uploads/photo.jpg?expires=123&amp;token=SIGNED&quot;,
+    &quot;headers&quot;: []
+  }
+}</code></pre>
+        </details>
+      </article>
+    </section>
+    <section id="api-user">
+      <h2>User endpoints</h2>
+      <article class="endpoint" id="user-index">
+        <h3>POST /api/user/index</h3>
+        <p>Fetch a profile; may record a profile visit</p>
+        <p><strong>Headers:</strong> API-KEY; Auth-Token; Content-Type: application/json.</p>
+        <p><strong>Request:</strong> id:int?=current user (aliases user_id,touid)</p>
+        <details>
+          <summary>Example success response</summary>
+          <pre><code>{
+  &quot;code&quot;: 200,
+  &quot;msg&quot;: null,
+  &quot;err&quot;: null,
+  &quot;data&quot;: {
+    &quot;user&quot;: {
+      &quot;uid&quot;: 42,
+      &quot;name&quot;: &quot;Demo&quot;
+    },
+    &quot;profile&quot;: {
+      &quot;uid&quot;: 42,
+      &quot;name&quot;: &quot;Demo&quot;
+    }
+  }
+}</code></pre>
+        </details>
+        <p><strong>Handler errors:</strong> <code>user_not_found</code>. See protocol for the error envelope;
+          downstream/database errors can also occur.</p>
+      </article>
+      <article class="endpoint" id="user-search">
+        <h3>POST /api/user/search</h3>
+        <p>Search users</p>
+        <p><strong>Headers:</strong> API-KEY; Auth-Token; Content-Type: application/json.</p>
+        <p><strong>Request:</strong> search:string?=&#x27;&#x27;; p:int?=1 (alias page); limit:int?=30 (1–100)</p>
+        <details>
+          <summary>Example success response</summary>
+          <pre><code>{
+  &quot;code&quot;: 200,
+  &quot;msg&quot;: null,
+  &quot;err&quot;: null,
+  &quot;data&quot;: {
+    &quot;list&quot;: []
+  }
+}</code></pre>
+        </details>
+      </article>
+      <article class="endpoint" id="user-attention">
+        <h3>POST /api/user/attention</h3>
+        <p>Toggle following another user</p>
+        <p><strong>Headers:</strong> API-KEY; Auth-Token; Content-Type: application/json.</p>
+        <p><strong>Request:</strong> id:int! (aliases touid,user_id); cannot be current user</p>
+        <details>
+          <summary>Example success response</summary>
+          <pre><code>{
+  &quot;code&quot;: 200,
+  &quot;msg&quot;: null,
+  &quot;err&quot;: null,
+  &quot;data&quot;: {
+    &quot;button&quot;: &quot;follow&quot;,
+    &quot;following&quot;: false,
+    &quot;user&quot;: {
+      &quot;uid&quot;: 43
+    }
+  }
+}</code></pre>
+        </details>
+        <p><strong>Handler errors:</strong> <code>invalid_request</code>. See protocol for the error envelope;
+          downstream/database errors can also occur.</p>
+      </article>
+      <article class="endpoint" id="user-myMedals">
+        <h3>POST /api/user/myMedals</h3>
+        <p>List current user&#x27;s medals</p>
+        <p><strong>Headers:</strong> API-KEY; Auth-Token; Content-Type: application/json.</p>
+        <p><strong>Request:</strong> No endpoint-specific fields</p>
+        <details>
+          <summary>Example success response</summary>
+          <pre><code>{
+  &quot;code&quot;: 200,
+  &quot;msg&quot;: null,
+  &quot;err&quot;: null,
+  &quot;data&quot;: {
+    &quot;medals&quot;: []
+  }
+}</code></pre>
+        </details>
+      </article>
+      <article class="endpoint" id="user-useMedals">
+        <h3>POST /api/user/useMedals</h3>
+        <p>Equip one owned medal, clearing previous selection</p>
+        <p><strong>Headers:</strong> API-KEY; Auth-Token; Content-Type: application/json.</p>
+        <p><strong>Request:</strong> id:int?=0 (alias medal_id; 0 clears selection)</p>
+        <details>
+          <summary>Example success response</summary>
+          <pre><code>{
+  &quot;code&quot;: 200,
+  &quot;msg&quot;: null,
+  &quot;err&quot;: null,
+  &quot;data&quot;: {
+    &quot;updated&quot;: true,
+    &quot;user&quot;: {
+      &quot;uid&quot;: 42
+    }
+  }
+}</code></pre>
+        </details>
+      </article>
+      <article class="endpoint" id="user-getProfileVisit">
+        <h3>POST /api/user/getProfileVisit</h3>
+        <p>List profile visitors</p>
+        <p><strong>Headers:</strong> API-KEY; Auth-Token; Content-Type: application/json.</p>
+        <p><strong>Request:</strong> No endpoint-specific fields</p>
+        <details>
+          <summary>Example success response</summary>
+          <pre><code>{
+  &quot;code&quot;: 200,
+  &quot;msg&quot;: null,
+  &quot;err&quot;: null,
+  &quot;data&quot;: {
+    &quot;list&quot;: []
+  }
+}</code></pre>
+        </details>
+      </article>
+      <article class="endpoint" id="user-getUsersAttention">
+        <h3>POST /api/user/getUsersAttention</h3>
+        <p>List followers or following</p>
+        <p><strong>Headers:</strong> API-KEY; Auth-Token; Content-Type: application/json.</p>
+        <p><strong>Request:</strong> state:string?=following (followers selects incoming follows)</p>
+        <details>
+          <summary>Example success response</summary>
+          <pre><code>{
+  &quot;code&quot;: 200,
+  &quot;msg&quot;: null,
+  &quot;err&quot;: null,
+  &quot;data&quot;: {
+    &quot;list&quot;: []
+  }
+}</code></pre>
+        </details>
+      </article>
+    </section>
+    <section id="api-room">
+      <h2>Room endpoints</h2>
+      <article class="endpoint" id="room-index">
+        <h3>POST /api/room/index</h3>
+        <p>List/search rooms</p>
+        <p><strong>Headers:</strong> API-KEY; Auth-Token; Content-Type: application/json.</p>
+        <p><strong>Request:</strong> p:int?=1 (alias page); limit:int?=50 (1–100); search:string?=&#x27;&#x27;;
+          followOnly:int?=0 (1 followed hosts)</p>
+        <details>
+          <summary>Example success response</summary>
+          <pre><code>{
+  &quot;code&quot;: 200,
+  &quot;msg&quot;: null,
+  &quot;err&quot;: null,
+  &quot;data&quot;: {
+    &quot;rooms&quot;: [],
+    &quot;list&quot;: []
+  }
+}</code></pre>
+        </details>
+      </article>
+      <article class="endpoint" id="room-createRoom">
+        <h3>POST /api/room/createRoom</h3>
+        <p>Create or return current user&#x27;s room</p>
+        <p><strong>Headers:</strong> API-KEY; Auth-Token; Content-Type: application/json.</p>
+        <p><strong>Request:</strong> title:string? (empty becomes Room &lt;uid&gt;);
+          micLngs:int?=business.default_room_seats (fallback 9); type:int?=0; icon,bg:string?=&#x27;&#x27;</p>
+        <details>
+          <summary>Example success response</summary>
+          <pre><code>{
+  &quot;code&quot;: 200,
+  &quot;msg&quot;: null,
+  &quot;err&quot;: null,
+  &quot;data&quot;: {
+    &quot;room&quot;: {
+      &quot;id&quot;: 7,
+      &quot;uid&quot;: 42,
+      &quot;title&quot;: &quot;Demo room&quot;,
+      &quot;seats&quot;: []
+    }
+  }
+}</code></pre>
+        </details>
+        <p><strong>Handler errors:</strong> <code>invalid_token</code>. See protocol for the error envelope;
+          downstream/database errors can also occur.</p>
+      </article>
+      <article class="endpoint" id="room-updateRoom">
+        <h3>POST /api/room/updateRoom</h3>
+        <p>Update a managed room</p>
+        <p><strong>Headers:</strong> API-KEY; Auth-Token; Content-Type: application/json.</p>
+        <p><strong>Request:</strong> rid:int! (alias id); title,bg,icon,password:string?;
+          type,allow_messages,allow_mic,carizma:int?; omitted fields unchanged; password=delete removes password</p>
+        <details>
+          <summary>Example success response</summary>
+          <pre><code>{
+  &quot;code&quot;: 200,
+  &quot;msg&quot;: null,
+  &quot;err&quot;: null,
+  &quot;data&quot;: {
+    &quot;room&quot;: {
+      &quot;id&quot;: 7,
+      &quot;title&quot;: &quot;Demo room&quot;,
+      &quot;seats&quot;: []
+    }
+  }
+}</code></pre>
+        </details>
+        <p><strong>Handler errors:</strong> <code>permission_denied</code>. See protocol for the error envelope;
+          downstream/database errors can also occur.</p>
+      </article>
+      <article class="endpoint" id="room-backgroundList">
+        <h3>POST /api/room/backgroundList</h3>
+        <p>List room backgrounds</p>
+        <p><strong>Headers:</strong> API-KEY; Auth-Token; Content-Type: application/json.</p>
+        <p><strong>Request:</strong> p:int?=1 (alias page); limit:int?=30 (1–100)</p>
+        <details>
+          <summary>Example success response</summary>
+          <pre><code>{
+  &quot;code&quot;: 200,
+  &quot;msg&quot;: null,
+  &quot;err&quot;: null,
+  &quot;data&quot;: {
+    &quot;list&quot;: []
+  }
+}</code></pre>
+        </details>
+      </article>
+      <article class="endpoint" id="room-changeRoomSeatsLng">
+        <h3>POST /api/room/changeRoomSeatsLng</h3>
+        <p>Set seat count for a managed room</p>
+        <p><strong>Headers:</strong> API-KEY; Auth-Token; Content-Type: application/json.</p>
+        <p><strong>Request:</strong> rid:int! (alias id); micLngs:int?=9 (aliases lng,count; clamped 1–20)</p>
+        <details>
+          <summary>Example success response</summary>
+          <pre><code>{
+  &quot;code&quot;: 200,
+  &quot;msg&quot;: null,
+  &quot;err&quot;: null,
+  &quot;data&quot;: {
+    &quot;seats&quot;: []
+  }
+}</code></pre>
+        </details>
+        <p><strong>Handler errors:</strong> <code>permission_denied</code>. See protocol for the error envelope;
+          downstream/database errors can also occur.</p>
+      </article>
+    </section>
+    <section id="api-live">
+      <h2>Live endpoints</h2>
+      <article class="endpoint" id="live-startLive">
+        <h3>POST /api/live/startLive</h3>
+        <p>Start current user&#x27;s room; creates it on first call</p>
+        <p><strong>Headers:</strong> API-KEY; Auth-Token; Content-Type: application/json.</p>
+        <p><strong>Request:</strong> No endpoint-specific fields; if no room exists first call returns createRoom
+          response, then call again</p>
+        <details>
+          <summary>Example success response</summary>
+          <pre><code>{
+  &quot;code&quot;: 200,
+  &quot;msg&quot;: null,
+  &quot;err&quot;: null,
+  &quot;data&quot;: {
+    &quot;room&quot;: {
+      &quot;id&quot;: 7,
+      &quot;agora_channel&quot;: &quot;room_7&quot;,
+      &quot;agora_uid&quot;: 42,
+      &quot;user_sw_token&quot;: &quot;AGORA_TOKEN&quot;
+    },
+    &quot;owner&quot;: {
+      &quot;uid&quot;: 42
+    },
+    &quot;seats&quot;: [],
+    &quot;usersCount&quot;: 1,
+    &quot;coin_number&quot;: 0,
+    &quot;state&quot;: &quot;ok&quot;
+  }
+}</code></pre>
+        </details>
+      </article>
+      <article class="endpoint" id="live-enterRoom">
+        <h3>POST /api/live/enterRoom</h3>
+        <p>Enter room and obtain Agora credentials</p>
+        <p><strong>Headers:</strong> API-KEY; Auth-Token; Content-Type: application/json.</p>
+        <p><strong>Request:</strong> rid:int!; password:string?=&#x27;&#x27; (required for password room unless manager)
+        </p>
+        <details>
+          <summary>Example success response</summary>
+          <pre><code>{
+  &quot;code&quot;: 200,
+  &quot;msg&quot;: null,
+  &quot;err&quot;: null,
+  &quot;data&quot;: {
+    &quot;room&quot;: {
+      &quot;id&quot;: 7,
+      &quot;agora_channel&quot;: &quot;room_7&quot;,
+      &quot;agora_uid&quot;: 42,
+      &quot;user_sw_token&quot;: &quot;AGORA_TOKEN&quot;
+    },
+    &quot;owner&quot;: {
+      &quot;uid&quot;: 43
+    },
+    &quot;seats&quot;: [],
+    &quot;usersCount&quot;: 2,
+    &quot;coin_number&quot;: 0,
+    &quot;state&quot;: &quot;ok&quot;
+  }
+}</code></pre>
+        </details>
+        <p><strong>Handler errors:</strong> <code>room_not_found</code>. See protocol for the error envelope;
+          downstream/database errors can also occur.</p>
+      </article>
+      <article class="endpoint" id="live-leaveRoom">
+        <h3>POST /api/live/leaveRoom</h3>
+        <p>Leave room and release seat</p>
+        <p><strong>Headers:</strong> API-KEY; Auth-Token; Content-Type: application/json.</p>
+        <p><strong>Request:</strong> rid:int!</p>
+        <details>
+          <summary>Example success response</summary>
+          <pre><code>{
+  &quot;code&quot;: 200,
+  &quot;msg&quot;: null,
+  &quot;err&quot;: null,
+  &quot;data&quot;: {
+    &quot;left&quot;: true,
+    &quot;users_count&quot;: 1
+  }
+}</code></pre>
+        </details>
+      </article>
+      <article class="endpoint" id="live-giftList">
+        <h3>POST /api/live/giftList</h3>
+        <p>Read gift groups and combo counts</p>
+        <p><strong>Headers:</strong> API-KEY; Auth-Token; Content-Type: application/json.</p>
+        <p><strong>Request:</strong> No endpoint-specific fields</p>
+        <details>
+          <summary>Example success response</summary>
+          <pre><code>{
+  &quot;code&quot;: 200,
+  &quot;msg&quot;: null,
+  &quot;err&quot;: null,
+  &quot;data&quot;: {
+    &quot;gifts&quot;: [],
+    &quot;combo&quot;: [
+      1,
+      7,
+      77,
+      777,
+      7777
+    ]
+  }
+}</code></pre>
+        </details>
+      </article>
+      <article class="endpoint" id="live-giftBackpack">
+        <h3>POST /api/live/giftBackpack</h3>
+        <p>Read owned gifts</p>
+        <p><strong>Headers:</strong> API-KEY; Auth-Token; Content-Type: application/json.</p>
+        <p><strong>Request:</strong> No endpoint-specific fields</p>
+        <details>
+          <summary>Example success response</summary>
+          <pre><code>{
+  &quot;code&quot;: 200,
+  &quot;msg&quot;: null,
+  &quot;err&quot;: null,
+  &quot;data&quot;: {
+    &quot;gifts&quot;: []
+  }
+}</code></pre>
+        </details>
+      </article>
+      <article class="endpoint" id="live-sendGift">
+        <h3>POST /api/live/sendGift</h3>
+        <p>Send a gift and debit balance/inventory</p>
+        <p><strong>Headers:</strong> API-KEY; Auth-Token; Content-Type: application/json.</p>
+        <p><strong>Request:</strong> rid:int!; gift:int! (catalog gift ID); count:int?=1 (positive); toUsers:string!
+          (comma-separated recipient IDs, e.g. 43,44); is_backpack:int?=0 (alias isBackpack, 1 uses inventory)</p>
+        <details>
+          <summary>Example success response</summary>
+          <pre><code>{
+  &quot;code&quot;: 200,
+  &quot;msg&quot;: null,
+  &quot;err&quot;: null,
+  &quot;data&quot;: {
+    &quot;coins&quot;: 990,
+    &quot;diamond&quot;: 0,
+    &quot;coinsBack&quot;: 0,
+    &quot;rocket&quot;: null
+  }
+}</code></pre>
+        </details>
+        <p><strong>Handler errors:</strong> <code>invalid_count</code>, <code>invalid_request</code>,
+          <code>not_enough_coins</code>. See protocol for the error envelope; downstream/database errors can also occur.
+        </p>
+      </article>
+      <article class="endpoint" id="live-seatTake">
+        <h3>POST /api/live/seatTake</h3>
+        <p>Take, request or leave a seat</p>
+        <p><strong>Headers:</strong> API-KEY; Auth-Token; Content-Type: application/json.</p>
+        <p><strong>Request:</strong> rid:int!; seat:int?=0 (alias pos, zero-based); isUp:int?=0 (1 take; 0 leave);
+          touid:int?=current user (alias uid; managing another user requires room manager)</p>
+        <details>
+          <summary>Example success response</summary>
+          <pre><code>{
+  &quot;code&quot;: 200,
+  &quot;msg&quot;: null,
+  &quot;err&quot;: null,
+  &quot;data&quot;: {
+    &quot;seats&quot;: []
+  }
+}</code></pre>
+        </details>
+        <p><strong>Handler errors:</strong> <code>permission_denied</code>, <code>seat_busy</code>,
+          <code>seat_not_found</code>. See protocol for the error envelope; downstream/database errors can also occur.
+        </p>
+      </article>
+      <article class="endpoint" id="live-seatRequestAccept">
+        <h3>POST /api/live/seatRequestAccept</h3>
+        <p>Accept/reject the pending request on a seat</p>
+        <p><strong>Headers:</strong> API-KEY; Auth-Token; Content-Type: application/json.</p>
+        <p><strong>Request:</strong> rid:int!; seat:int?=0 (alias pos); accept:int?=9 (alias state; 0 rejects, nonzero
+          accepts); manager required</p>
+        <details>
+          <summary>Example success response</summary>
+          <pre><code>{
+  &quot;code&quot;: 200,
+  &quot;msg&quot;: null,
+  &quot;err&quot;: null,
+  &quot;data&quot;: {
+    &quot;updated&quot;: true,
+    &quot;target&quot;: 43
+  }
+}</code></pre>
+        </details>
+        <p><strong>Handler errors:</strong> <code>permission_denied</code>. See protocol for the error envelope;
+          downstream/database errors can also occur.</p>
+      </article>
+      <article class="endpoint" id="live-seatState">
+        <h3>POST /api/live/seatState</h3>
+        <p>Change seat availability</p>
+        <p><strong>Headers:</strong> API-KEY; Auth-Token; Content-Type: application/json.</p>
+        <p><strong>Request:</strong> rid:int!; seat:int?=0 (alias pos); state:int?=0 (alias mute, clamped 0–2); seat
+          occupant or manager authorization applies</p>
+        <details>
+          <summary>Example success response</summary>
+          <pre><code>{
+  &quot;code&quot;: 200,
+  &quot;msg&quot;: null,
+  &quot;err&quot;: null,
+  &quot;data&quot;: {
+    &quot;seats&quot;: []
+  }
+}</code></pre>
+        </details>
+      </article>
+      <article class="endpoint" id="live-seatMic">
+        <h3>POST /api/live/seatMic</h3>
+        <p>Change microphone state</p>
+        <p><strong>Headers:</strong> API-KEY; Auth-Token; Content-Type: application/json.</p>
+        <p><strong>Request:</strong> rid:int!; seat:int?=0 (alias pos); state:int?=0 (alias mute, clamped 0–2); 2 is
+          manager-locked and only manager can unlock</p>
+        <details>
+          <summary>Example success response</summary>
+          <pre><code>{
+  &quot;code&quot;: 200,
+  &quot;msg&quot;: null,
+  &quot;err&quot;: null,
+  &quot;data&quot;: {
+    &quot;seats&quot;: []
+  }
+}</code></pre>
+        </details>
+      </article>
+      <article class="endpoint" id="live-onlineUsers">
+        <h3>POST /api/live/onlineUsers</h3>
+        <p>List Redis room presence</p>
+        <p><strong>Headers:</strong> API-KEY; Auth-Token; Content-Type: application/json.</p>
+        <p><strong>Request:</strong> rid:int!</p>
+        <details>
+          <summary>Example success response</summary>
+          <pre><code>{
+  &quot;code&quot;: 200,
+  &quot;msg&quot;: null,
+  &quot;err&quot;: null,
+  &quot;data&quot;: {
+    &quot;users&quot;: [],
+    &quot;list&quot;: []
+  }
+}</code></pre>
+        </details>
+      </article>
+      <article class="endpoint" id="live-getMembersList">
+        <h3>POST /api/live/getMembersList</h3>
+        <p>List room members by role or online users</p>
+        <p><strong>Headers:</strong> API-KEY; Auth-Token; Content-Type: application/json.</p>
+        <p><strong>Request:</strong> rid:int!; rule:int? (alias role; absent delegates onlineUsers); p:int?=1 (alias
+          page); limit:int?=50 (1–100)</p>
+        <details>
+          <summary>Example success response</summary>
+          <pre><code>{
+  &quot;code&quot;: 200,
+  &quot;msg&quot;: null,
+  &quot;err&quot;: null,
+  &quot;data&quot;: {
+    &quot;list&quot;: []
+  }
+}</code></pre>
+        </details>
+      </article>
+      <article class="endpoint" id="live-sendMessage">
+        <h3>POST /api/live/sendMessage</h3>
+        <p>Send room text through PHP then broadcast</p>
+        <p><strong>Headers:</strong> API-KEY; Auth-Token; Content-Type: application/json.</p>
+        <p><strong>Request:</strong> rid:int!; msg:string?=&#x27;&#x27; (display text); message:string?=&#x27;&#x27;
+          (alias content, separate legacy msg output). Send msg for the Flutter room UI</p>
+        <details>
+          <summary>Example success response</summary>
+          <pre><code>{
+  &quot;code&quot;: 200,
+  &quot;msg&quot;: null,
+  &quot;err&quot;: null,
+  &quot;data&quot;: {
+    &quot;message&quot;: {
+      &quot;type&quot;: &quot;normal&quot;,
+      &quot;text&quot;: &quot;Hello&quot;,
+      &quot;msg&quot;: &quot;&quot;,
+      &quot;person&quot;: {
+        &quot;uid&quot;: 42,
+        &quot;name&quot;: &quot;Demo&quot;
+      }
+    }
+  }
+}</code></pre>
+        </details>
+        <p><strong>Handler errors:</strong> <code>muted</code>. See protocol for the error envelope; downstream/database
+          errors can also occur.</p>
+      </article>
+      <article class="endpoint" id="live-emojiList">
+        <h3>POST /api/live/emojiList</h3>
+        <p>List seat emojis</p>
+        <p><strong>Headers:</strong> API-KEY; Auth-Token; Content-Type: application/json.</p>
+        <p><strong>Request:</strong> No endpoint-specific fields</p>
+        <details>
+          <summary>Example success response</summary>
+          <pre><code>{
+  &quot;code&quot;: 200,
+  &quot;msg&quot;: null,
+  &quot;err&quot;: null,
+  &quot;data&quot;: {
+    &quot;list&quot;: []
+  }
+}</code></pre>
+        </details>
+      </article>
+      <article class="endpoint" id="live-sendEmoji">
+        <h3>POST /api/live/sendEmoji</h3>
+        <p>Broadcast a seat emoji</p>
+        <p><strong>Headers:</strong> API-KEY; Auth-Token; Content-Type: application/json.</p>
+        <p><strong>Request:</strong> rid:int!; seat:int?=0; name:string?=&#x27;&#x27; (catalog emoji name)</p>
+        <details>
+          <summary>Example success response</summary>
+          <pre><code>{
+  &quot;code&quot;: 200,
+  &quot;msg&quot;: null,
+  &quot;err&quot;: null,
+  &quot;data&quot;: {
+    &quot;sent&quot;: true
+  }
+}</code></pre>
+        </details>
+      </article>
+      <article class="endpoint" id="live-clearChat">
+        <h3>POST /api/live/clearChat</h3>
+        <p>Clear displayed room chat for listeners</p>
+        <p><strong>Headers:</strong> API-KEY; Auth-Token; Content-Type: application/json.</p>
+        <p><strong>Request:</strong> rid:int!; manager required</p>
+        <details>
+          <summary>Example success response</summary>
+          <pre><code>{
+  &quot;code&quot;: 200,
+  &quot;msg&quot;: null,
+  &quot;err&quot;: null,
+  &quot;data&quot;: {
+    &quot;cleared&quot;: true
+  }
+}</code></pre>
+        </details>
+        <p><strong>Handler errors:</strong> <code>permission_denied</code>. See protocol for the error envelope;
+          downstream/database errors can also occur.</p>
+      </article>
+      <article class="endpoint" id="live-clearRoomGifts">
+        <h3>POST /api/live/clearRoomGifts</h3>
+        <p>Reset room gift counters and notify listeners</p>
+        <p><strong>Headers:</strong> API-KEY; Auth-Token; Content-Type: application/json.</p>
+        <p><strong>Request:</strong> rid:int!</p>
+        <details>
+          <summary>Example success response</summary>
+          <pre><code>{
+  &quot;code&quot;: 200,
+  &quot;msg&quot;: null,
+  &quot;err&quot;: null,
+  &quot;data&quot;: {
+    &quot;cleared&quot;: true
+  }
+}</code></pre>
+        </details>
+      </article>
+      <article class="endpoint" id="live-userAction">
+        <h3>POST /api/live/userAction</h3>
+        <p>Change target&#x27;s room role</p>
+        <p><strong>Headers:</strong> API-KEY; Auth-Token; Content-Type: application/json.</p>
+        <p><strong>Request:</strong> rid:int!; touid:int! (alias user_id); rule:int?=5 (alias role); hours:int?=0
+          (expiry stored only for roles 0,1,2); manager required</p>
+        <details>
+          <summary>Example success response</summary>
+          <pre><code>{
+  &quot;code&quot;: 200,
+  &quot;msg&quot;: null,
+  &quot;err&quot;: null,
+  &quot;data&quot;: {
+    &quot;uid&quot;: 43,
+    &quot;rule&quot;: 5,
+    &quot;expires_at&quot;: null
+  }
+}</code></pre>
+        </details>
+        <p><strong>Handler errors:</strong> <code>permission_denied</code>. See protocol for the error envelope;
+          downstream/database errors can also occur.</p>
+      </article>
+      <article class="endpoint" id="live-ranking">
+        <h3>POST /api/live/ranking</h3>
+        <p>Compute ranking from transaction records</p>
+        <p><strong>Headers:</strong> API-KEY; Auth-Token; Content-Type: application/json.</p>
+        <p><strong>Request:</strong> time:string?=daily (week/month supported); type:string?=gifter (anchor/rooms
+          supported); rid:int?=0 (all rooms); limit:int?=50 (1–50); p:int?=1 (alias page)</p>
+        <details>
+          <summary>Example success response</summary>
+          <pre><code>{
+  &quot;code&quot;: 200,
+  &quot;msg&quot;: null,
+  &quot;err&quot;: null,
+  &quot;data&quot;: {
+    &quot;list&quot;: []
+  }
+}</code></pre>
+        </details>
+      </article>
+    </section>
+    <section id="api-livebox">
+      <h2>Livebox endpoints</h2>
+      <article class="endpoint" id="livebox-send">
+        <h3>POST /api/livebox/send</h3>
+        <p>Create a timed room coin box</p>
+        <p><strong>Headers:</strong> API-KEY; Auth-Token; Content-Type: application/json.</p>
+        <p><strong>Request:</strong> liveuid:int! (alias rid, room ID); coins:int!&gt;0; people:int?=1; minutes:int?=10
+          (minimum 1); type:int?=1 (2 broadcasts across rooms)</p>
+        <details>
+          <summary>Example success response</summary>
+          <pre><code>{
+  &quot;code&quot;: 200,
+  &quot;msg&quot;: null,
+  &quot;err&quot;: null,
+  &quot;data&quot;: {
+    &quot;done&quot;: 1,
+    &quot;box&quot;: {
+      &quot;id&quot;: 5,
+      &quot;rid&quot;: 7,
+      &quot;coins&quot;: 100
+    },
+    &quot;red&quot;: {
+      &quot;id&quot;: 5,
+      &quot;rid&quot;: 7,
+      &quot;coins&quot;: 100
+    },
+    &quot;coins&quot;: 900
+  }
+}</code></pre>
+        </details>
+        <p><strong>Handler errors:</strong> <code>not_enough_coins</code>, <code>room_not_found</code>. See protocol for
+          the error envelope; downstream/database errors can also occur.</p>
+      </article>
+      <article class="endpoint" id="livebox-use">
+        <h3>POST /api/livebox/use</h3>
+        <p>Claim a box once eligible; coins in this response means remaining box coins</p>
+        <p><strong>Headers:</strong> API-KEY; Auth-Token; Content-Type: application/json.</p>
+        <p><strong>Request:</strong> box_id:int! (alias id)</p>
+        <details>
+          <summary>Example success response</summary>
+          <pre><code>{
+  &quot;code&quot;: 200,
+  &quot;msg&quot;: null,
+  &quot;err&quot;: null,
+  &quot;data&quot;: {
+    &quot;done&quot;: 1,
+    &quot;reward&quot;: 10,
+    &quot;coins&quot;: 90,
+    &quot;rid&quot;: 7,
+    &quot;people&quot;: 1
+  }
+}</code></pre>
+        </details>
+      </article>
+    </section>
+    <section id="api-chat">
+      <h2>Chat endpoints</h2>
+      <article class="endpoint" id="chat-index">
+        <h3>POST /api/chat/index</h3>
+        <p>List private conversations</p>
+        <p><strong>Headers:</strong> API-KEY; Auth-Token; Content-Type: application/json.</p>
+        <p><strong>Request:</strong> p:int?=1 (alias page); limit:int?=20 (1–50)</p>
+        <details>
+          <summary>Example success response</summary>
+          <pre><code>{
+  &quot;code&quot;: 200,
+  &quot;msg&quot;: null,
+  &quot;err&quot;: null,
+  &quot;data&quot;: {
+    &quot;chats&quot;: [],
+    &quot;list&quot;: [],
+    &quot;page&quot;: 1,
+    &quot;limit&quot;: 20
+  }
+}</code></pre>
+        </details>
+      </article>
+      <article class="endpoint" id="chat-getMessages">
+        <h3>POST /api/chat/getMessages</h3>
+        <p>Read a conversation and update read states</p>
+        <p><strong>Headers:</strong> API-KEY; Auth-Token; Content-Type: application/json.</p>
+        <p><strong>Request:</strong> chat_id:int (alias id) or touid:int (aliases uid2,user_id), one required; p:int?=1
+          (alias page); limit:int?=20 (1–50)</p>
+        <details>
+          <summary>Example success response</summary>
+          <pre><code>{
+  &quot;code&quot;: 200,
+  &quot;msg&quot;: null,
+  &quot;err&quot;: null,
+  &quot;data&quot;: {
+    &quot;messages&quot;: [],
+    &quot;list&quot;: [],
+    &quot;chat_id&quot;: 8,
+    &quot;page&quot;: 1,
+    &quot;limit&quot;: 20
+  }
+}</code></pre>
+        </details>
+        <p><strong>Handler errors:</strong> <code>invalid_chat</code>. See protocol for the error envelope;
+          downstream/database errors can also occur.</p>
+      </article>
+      <article class="endpoint" id="chat-sendMessage">
+        <h3>POST /api/chat/sendMessage</h3>
+        <p>Create a private message</p>
+        <p><strong>Headers:</strong> API-KEY; Auth-Token; Content-Type: application/json.</p>
+        <p><strong>Request:</strong> chat_id:int or touid:int (aliases target_uid,user_id), one required;
+          content:string?=&#x27;&#x27; (alias message); image_url,video_url,voice_url:string?=&#x27;&#x27;; provide text
+          or uploaded media URL</p>
+        <details>
+          <summary>Example success response</summary>
+          <pre><code>{
+  &quot;code&quot;: 200,
+  &quot;msg&quot;: null,
+  &quot;err&quot;: null,
+  &quot;data&quot;: {
+    &quot;isReadNow&quot;: false,
+    &quot;message&quot;: {
+      &quot;id&quot;: 10,
+      &quot;chat_id&quot;: 8,
+      &quot;uid&quot;: 42,
+      &quot;content&quot;: &quot;Hello&quot;
+    },
+    &quot;chat_id&quot;: 8
+  }
+}</code></pre>
+        </details>
+        <p><strong>Handler errors:</strong> <code>invalid_chat</code>. See protocol for the error envelope;
+          downstream/database errors can also occur.</p>
+      </article>
+      <article class="endpoint" id="chat-delete">
+        <h3>POST /api/chat/delete</h3>
+        <p>Delete own message and update conversation preview</p>
+        <p><strong>Headers:</strong> API-KEY; Auth-Token; Content-Type: application/json.</p>
+        <p><strong>Request:</strong> id:int! (aliases msgID,messageID)</p>
+        <details>
+          <summary>Example success response</summary>
+          <pre><code>{
+  &quot;code&quot;: 200,
+  &quot;msg&quot;: null,
+  &quot;err&quot;: null,
+  &quot;data&quot;: {
+    &quot;deleted&quot;: true,
+    &quot;messageID&quot;: 10,
+    &quot;chat_id&quot;: 8,
+    &quot;last_message&quot;: {
+      &quot;id&quot;: 9,
+      &quot;chat_id&quot;: 8
+    }
+  }
+}</code></pre>
+        </details>
+      </article>
+      <article class="endpoint" id="chat-addReaction">
+        <h3>POST /api/chat/addReaction</h3>
+        <p>Add/remove reaction</p>
+        <p><strong>Headers:</strong> API-KEY; Auth-Token; Content-Type: application/json.</p>
+        <p><strong>Request:</strong> id:int! (alias message_id); emoji:string?=&#x27;&#x27;; isDelete:int?=0 (alias
+          delete, 1 removes)</p>
+        <details>
+          <summary>Example success response</summary>
+          <pre><code>{
+  &quot;code&quot;: 200,
+  &quot;msg&quot;: null,
+  &quot;err&quot;: null,
+  &quot;data&quot;: {
+    &quot;updated&quot;: true,
+    &quot;reactions&quot;: [],
+    &quot;chat&quot;: {
+      &quot;id&quot;: 10,
+      &quot;chat_id&quot;: 8
+    }
+  }
+}</code></pre>
+        </details>
+        <p><strong>Handler errors:</strong> <code>message_not_found</code>. See protocol for the error envelope;
+          downstream/database errors can also occur.</p>
+      </article>
+      <article class="endpoint" id="chat-openOnlineChat">
+        <h3>POST /api/chat/openOnlineChat</h3>
+        <p>Mark active conversation and acknowledge unread messages</p>
+        <p><strong>Headers:</strong> API-KEY; Auth-Token; Content-Type: application/json.</p>
+        <p><strong>Request:</strong> chat_id:int (alias id) or touid:int (aliases uid2,user_id), one required</p>
+        <details>
+          <summary>Example success response</summary>
+          <pre><code>{
+  &quot;code&quot;: 200,
+  &quot;msg&quot;: null,
+  &quot;err&quot;: null,
+  &quot;data&quot;: {
+    &quot;opened&quot;: true,
+    &quot;chat_id&quot;: 8,
+    &quot;message_ids&quot;: [],
+    &quot;unread_count&quot;: 0
+  }
+}</code></pre>
+        </details>
+        <p><strong>Handler errors:</strong> <code>invalid_chat</code>. See protocol for the error envelope;
+          downstream/database errors can also occur.</p>
+      </article>
+      <article class="endpoint" id="chat-closeOnlineChat">
+        <h3>POST /api/chat/closeOnlineChat</h3>
+        <p>Clear active private conversation presence</p>
+        <p><strong>Headers:</strong> API-KEY; Auth-Token; Content-Type: application/json.</p>
+        <p><strong>Request:</strong> chat_id:int?=0 (alias id)</p>
+        <details>
+          <summary>Example success response</summary>
+          <pre><code>{
+  &quot;code&quot;: 200,
+  &quot;msg&quot;: null,
+  &quot;err&quot;: null,
+  &quot;data&quot;: {
+    &quot;closed&quot;: true,
+    &quot;chat_id&quot;: 8
+  }
+}</code></pre>
+        </details>
+      </article>
+    </section>
+    <section id="api-post">
+      <h2>Post endpoints</h2>
+      <article class="endpoint" id="post-index">
+        <h3>POST /api/post/index</h3>
+        <p>Read recent posts</p>
+        <p><strong>Headers:</strong> API-KEY; Auth-Token; Content-Type: application/json.</p>
+        <p><strong>Request:</strong> touid:int?=0 (all users)</p>
+        <details>
+          <summary>Example success response</summary>
+          <pre><code>{
+  &quot;code&quot;: 200,
+  &quot;msg&quot;: null,
+  &quot;err&quot;: null,
+  &quot;data&quot;: {
+    &quot;posts&quot;: [],
+    &quot;list&quot;: []
+  }
+}</code></pre>
+        </details>
+      </article>
+      <article class="endpoint" id="post-add">
+        <h3>POST /api/post/add</h3>
+        <p>Create a post</p>
+        <p><strong>Headers:</strong> API-KEY; Auth-Token; Content-Type: application/json.</p>
+        <p><strong>Request:</strong> title,description,url:string?=&#x27;&#x27; (provide meaningful content and an
+          uploaded URL for media)</p>
+        <details>
+          <summary>Example success response</summary>
+          <pre><code>{
+  &quot;code&quot;: 200,
+  &quot;msg&quot;: null,
+  &quot;err&quot;: null,
+  &quot;data&quot;: {
+    &quot;post&quot;: {
+      &quot;id&quot;: 5,
+      &quot;uid&quot;: 42,
+      &quot;title&quot;: &quot;Hello&quot;
+    }
+  }
+}</code></pre>
+        </details>
+      </article>
+      <article class="endpoint" id="post-like">
+        <h3>POST /api/post/like</h3>
+        <p>Toggle a post like</p>
+        <p><strong>Headers:</strong> API-KEY; Auth-Token; Content-Type: application/json.</p>
+        <p><strong>Request:</strong> id:int! (alias post_id)</p>
+        <details>
+          <summary>Example success response</summary>
+          <pre><code>{
+  &quot;code&quot;: 200,
+  &quot;msg&quot;: null,
+  &quot;err&quot;: null,
+  &quot;data&quot;: {
+    &quot;like&quot;: 1
+  }
+}</code></pre>
+        </details>
+      </article>
+      <article class="endpoint" id="post-getComments">
+        <h3>POST /api/post/getComments</h3>
+        <p>Read comments</p>
+        <p><strong>Headers:</strong> API-KEY; Auth-Token; Content-Type: application/json.</p>
+        <p><strong>Request:</strong> id:int! (alias post_id)</p>
+        <details>
+          <summary>Example success response</summary>
+          <pre><code>{
+  &quot;code&quot;: 200,
+  &quot;msg&quot;: null,
+  &quot;err&quot;: null,
+  &quot;data&quot;: {
+    &quot;comments&quot;: [],
+    &quot;list&quot;: []
+  }
+}</code></pre>
+        </details>
+      </article>
+      <article class="endpoint" id="post-comment">
+        <h3>POST /api/post/comment</h3>
+        <p>Add a comment</p>
+        <p><strong>Headers:</strong> API-KEY; Auth-Token; Content-Type: application/json.</p>
+        <p><strong>Request:</strong> id:int! (alias post_id); comment:string?=&#x27;&#x27; (alias content)</p>
+        <details>
+          <summary>Example success response</summary>
+          <pre><code>{
+  &quot;code&quot;: 200,
+  &quot;msg&quot;: null,
+  &quot;err&quot;: null,
+  &quot;data&quot;: {
+    &quot;comment&quot;: {
+      &quot;id&quot;: 6,
+      &quot;post_id&quot;: 5,
+      &quot;uid&quot;: 42,
+      &quot;content&quot;: &quot;Hello&quot;
+    }
+  }
+}</code></pre>
+        </details>
+      </article>
+      <article class="endpoint" id="post-commentLike">
+        <h3>POST /api/post/commentLike</h3>
+        <p>Toggle a comment like</p>
+        <p><strong>Headers:</strong> API-KEY; Auth-Token; Content-Type: application/json.</p>
+        <p><strong>Request:</strong> id:int! (alias comment_id)</p>
+        <details>
+          <summary>Example success response</summary>
+          <pre><code>{
+  &quot;code&quot;: 200,
+  &quot;msg&quot;: null,
+  &quot;err&quot;: null,
+  &quot;data&quot;: {
+    &quot;like&quot;: 1
+  }
+}</code></pre>
+        </details>
+      </article>
+      <article class="endpoint" id="post-deleteComment">
+        <h3>POST /api/post/deleteComment</h3>
+        <p>Soft-delete own comment</p>
+        <p><strong>Headers:</strong> API-KEY; Auth-Token; Content-Type: application/json.</p>
+        <p><strong>Request:</strong> id:int!</p>
+        <details>
+          <summary>Example success response</summary>
+          <pre><code>{
+  &quot;code&quot;: 200,
+  &quot;msg&quot;: null,
+  &quot;err&quot;: null,
+  &quot;data&quot;: {
+    &quot;deleted&quot;: true
+  }
+}</code></pre>
+        </details>
+      </article>
+    </section>
+    <section id="api-gift">
+      <h2>Gift endpoints</h2>
+      <article class="endpoint" id="gift-index">
+        <h3>POST /api/gift/index</h3>
+        <p>Compatibility gift/sticker listing</p>
+        <p><strong>Headers:</strong> API-KEY; Auth-Token; Content-Type: application/json.</p>
+        <p><strong>Request:</strong> type:string?=&#x27;&#x27;</p>
+        <details>
+          <summary>Example success response</summary>
+          <pre><code>{
+  &quot;code&quot;: 200,
+  &quot;msg&quot;: null,
+  &quot;err&quot;: null,
+  &quot;data&quot;: {
+    &quot;gifts&quot;: [],
+    &quot;coins&quot;: 1000
+  }
+}</code></pre>
+        </details>
+      </article>
+    </section>
+    <section id="api-shop">
+      <h2>Shop endpoints</h2>
+      <article class="endpoint" id="shop-index">
+        <h3>POST /api/shop/index</h3>
+        <p>Read available store items</p>
+        <p><strong>Headers:</strong> API-KEY; Auth-Token; Content-Type: application/json.</p>
+        <p><strong>Request:</strong> type:int? (absent all types)</p>
+        <details>
+          <summary>Example success response</summary>
+          <pre><code>{
+  &quot;code&quot;: 200,
+  &quot;msg&quot;: null,
+  &quot;err&quot;: null,
+  &quot;data&quot;: {
+    &quot;list&quot;: []
+  }
+}</code></pre>
+        </details>
+      </article>
+      <article class="endpoint" id="shop-backpack">
+        <h3>POST /api/shop/backpack</h3>
+        <p>Read owned store inventory</p>
+        <p><strong>Headers:</strong> API-KEY; Auth-Token; Content-Type: application/json.</p>
+        <p><strong>Request:</strong> type:int? (absent all types)</p>
+        <details>
+          <summary>Example success response</summary>
+          <pre><code>{
+  &quot;code&quot;: 200,
+  &quot;msg&quot;: null,
+  &quot;err&quot;: null,
+  &quot;data&quot;: {
+    &quot;list&quot;: []
+  }
+}</code></pre>
+        </details>
+      </article>
+      <article class="endpoint" id="shop-buying">
+        <h3>POST /api/shop/buying</h3>
+        <p>Buy store item with coins</p>
+        <p><strong>Headers:</strong> API-KEY; Auth-Token; Content-Type: application/json.</p>
+        <p><strong>Request:</strong> id:int! (alias item_id); touid:int?=current user (alias to_uid, gift recipient)</p>
+        <details>
+          <summary>Example success response</summary>
+          <pre><code>{
+  &quot;code&quot;: 200,
+  &quot;msg&quot;: null,
+  &quot;err&quot;: null,
+  &quot;data&quot;: {
+    &quot;coins&quot;: 900,
+    &quot;item&quot;: {
+      &quot;id&quot;: 2,
+      &quot;name&quot;: &quot;Frame&quot;
+    },
+    &quot;user&quot;: {
+      &quot;uid&quot;: 42
+    }
+  }
+}</code></pre>
+        </details>
+        <p><strong>Handler errors:</strong> <code>item_not_found</code>, <code>not_enough_coins</code>. See protocol for
+          the error envelope; downstream/database errors can also occur.</p>
+      </article>
+      <article class="endpoint" id="shop-activeItem">
+        <h3>POST /api/shop/activeItem</h3>
+        <p>Equip or unequip inventory</p>
+        <p><strong>Headers:</strong> API-KEY; Auth-Token; Content-Type: application/json.</p>
+        <p><strong>Request:</strong> id:int! (alias inventory_id; use owned inventory ID, not catalog ID); active:int?=0
+          (1 equip)</p>
+        <details>
+          <summary>Example success response</summary>
+          <pre><code>{
+  &quot;code&quot;: 200,
+  &quot;msg&quot;: null,
+  &quot;err&quot;: null,
+  &quot;data&quot;: {
+    &quot;updated&quot;: true,
+    &quot;user&quot;: {
+      &quot;uid&quot;: 42
+    }
+  }
+}</code></pre>
+        </details>
+        <p><strong>Handler errors:</strong> <code>item_not_found</code>. See protocol for the error envelope;
+          downstream/database errors can also occur.</p>
+      </article>
+      <article class="endpoint" id="shop-sendFromBackpack">
+        <h3>POST /api/shop/sendFromBackpack</h3>
+        <p>Compatibility stub: returns success without transferring an item</p>
+        <p><strong>Headers:</strong> API-KEY; Auth-Token; Content-Type: application/json.</p>
+        <p><strong>Request:</strong> No fields consumed; no inventory mutation implemented</p>
+        <details>
+          <summary>Example success response</summary>
+          <pre><code>{
+  &quot;code&quot;: 200,
+  &quot;msg&quot;: null,
+  &quot;err&quot;: null,
+  &quot;data&quot;: {
+    &quot;sent&quot;: true
+  }
+}</code></pre>
+        </details>
+      </article>
+      <article class="endpoint" id="shop-vipList">
+        <h3>POST /api/shop/vipList</h3>
+        <p>Read packages and ownership</p>
+        <p><strong>Headers:</strong> API-KEY; Auth-Token; Content-Type: application/json.</p>
+        <p><strong>Request:</strong> No endpoint-specific fields</p>
+        <details>
+          <summary>Example success response</summary>
+          <pre><code>{
+  &quot;code&quot;: 200,
+  &quot;msg&quot;: null,
+  &quot;err&quot;: null,
+  &quot;data&quot;: {
+    &quot;list&quot;: [],
+    &quot;vip&quot;: []
+  }
+}</code></pre>
+        </details>
+      </article>
+      <article class="endpoint" id="shop-vipBuying">
+        <h3>POST /api/shop/vipBuying</h3>
+        <p>Buy VIP for self or another user</p>
+        <p><strong>Headers:</strong> API-KEY; Auth-Token; Content-Type: application/json.</p>
+        <p><strong>Request:</strong> id:int (alias vip_id) or num:int, one required; touid:int?=current user (alias
+          to_uid)</p>
+        <details>
+          <summary>Example success response</summary>
+          <pre><code>{
+  &quot;code&quot;: 200,
+  &quot;msg&quot;: null,
+  &quot;err&quot;: null,
+  &quot;data&quot;: {
+    &quot;coins&quot;: 500,
+    &quot;vip&quot;: {
+      &quot;id&quot;: 1,
+      &quot;num&quot;: 1,
+      &quot;active&quot;: 1
+    },
+    &quot;user&quot;: {
+      &quot;uid&quot;: 42
+    }
+  }
+}</code></pre>
+        </details>
+        <p><strong>Handler errors:</strong> <code>not_enough_coins</code>. See protocol for the error envelope;
+          downstream/database errors can also occur.</p>
+      </article>
+      <article class="endpoint" id="shop-vipChangeActive">
+        <h3>POST /api/shop/vipChangeActive</h3>
+        <p>Activate/deactivate an owned unexpired VIP</p>
+        <p><strong>Headers:</strong> API-KEY; Auth-Token; Content-Type: application/json.</p>
+        <p><strong>Request:</strong> id:int (alias vip_id) or num:int, one required; active:int?=1 (0 deactivate)</p>
+        <details>
+          <summary>Example success response</summary>
+          <pre><code>{
+  &quot;code&quot;: 200,
+  &quot;msg&quot;: null,
+  &quot;err&quot;: null,
+  &quot;data&quot;: {
+    &quot;updated&quot;: true,
+    &quot;user&quot;: {
+      &quot;uid&quot;: 42
+    },
+    &quot;vip&quot;: null,
+    &quot;list&quot;: []
+  }
+}</code></pre>
+        </details>
+        <p><strong>Handler errors:</strong> <code>auth_required</code>, <code>vip_not_found</code>. See protocol for the
+          error envelope; downstream/database errors can also occur.</p>
+      </article>
+    </section>
+    <section id="api-cash">
+      <h2>Cash endpoints</h2>
+      <article class="endpoint" id="cash-index">
+        <h3>POST /api/cash/index</h3>
+        <p>Read wallet balances and exchange settings</p>
+        <p><strong>Headers:</strong> API-KEY; Auth-Token; Content-Type: application/json.</p>
+        <p><strong>Request:</strong> No endpoint-specific fields</p>
+        <details>
+          <summary>Example success response</summary>
+          <pre><code>{
+  &quot;code&quot;: 200,
+  &quot;msg&quot;: null,
+  &quot;err&quot;: null,
+  &quot;data&quot;: {
+    &quot;coins&quot;: 1000,
+    &quot;diamond&quot;: 0,
+    &quot;votes&quot;: 0,
+    &quot;total&quot;: 0,
+    &quot;dollar&quot;: 0,
+    &quot;dollar_earnings&quot;: 0,
+    &quot;cash_min&quot;: 1,
+    &quot;cash_rate&quot;: 15000,
+    &quot;exchange_rate&quot;: 15000,
+    &quot;diamond_rate&quot;: 6,
+    &quot;cash_start&quot;: 1,
+    &quot;cash_end&quot;: 31,
+    &quot;cash_max_times&quot;: 10,
+    &quot;you_cash_count&quot;: 0,
+    &quot;types&quot;: [],
+    &quot;business&quot;: {}
+  }
+}</code></pre>
+        </details>
+      </article>
+      <article class="endpoint" id="cash-sendCoins">
+        <h3>POST /api/cash/sendCoins</h3>
+        <p>Convert earnings balance into coins for another user</p>
+        <p><strong>Headers:</strong> API-KEY; Auth-Token; Content-Type: application/json.</p>
+        <p><strong>Request:</strong> to_uid:int! (aliases touid,uid; cannot be self); coins:int!&gt;0 (alias amount)</p>
+        <details>
+          <summary>Example success response</summary>
+          <pre><code>{
+  &quot;code&quot;: 200,
+  &quot;msg&quot;: null,
+  &quot;err&quot;: null,
+  &quot;data&quot;: {
+    &quot;coins&quot;: 1000,
+    &quot;diamond&quot;: 0,
+    &quot;total&quot;: 0,
+    &quot;dollar&quot;: 0,
+    &quot;dollar_earnings&quot;: 0
+  }
+}</code></pre>
+        </details>
+        <p><strong>Handler errors:</strong> <code>invalid_rate</code>, <code>no_user</code>. See protocol for the error
+          envelope; downstream/database errors can also occur.</p>
+      </article>
+      <article class="endpoint" id="cash-exchangeDiamond">
+        <h3>POST /api/cash/exchangeDiamond</h3>
+        <p>Exchange diamonds to coins</p>
+        <p><strong>Headers:</strong> API-KEY; Auth-Token; Content-Type: application/json.</p>
+        <p><strong>Request:</strong> diamond:int!&gt;0 (alias amount)</p>
+        <details>
+          <summary>Example success response</summary>
+          <pre><code>{
+  &quot;code&quot;: 200,
+  &quot;msg&quot;: null,
+  &quot;err&quot;: null,
+  &quot;data&quot;: {
+    &quot;coins&quot;: 1006,
+    &quot;diamond&quot;: 0,
+    &quot;votes&quot;: 0,
+    &quot;total&quot;: 0,
+    &quot;dollar&quot;: 0,
+    &quot;dollar_earnings&quot;: 0
+  }
+}</code></pre>
+        </details>
+        <p><strong>Handler errors:</strong> <code>not_enough_diamond</code>. See protocol for the error envelope;
+          downstream/database errors can also occur.</p>
+      </article>
+      <article class="endpoint" id="cash-add_request">
+        <h3>POST /api/cash/add_request</h3>
+        <p>Legacy withdrawal request handler; not a recharge purchase</p>
+        <p><strong>Headers:</strong> API-KEY; Auth-Token; Content-Type: application/json.</p>
+        <p><strong>Request:</strong> amount:number!&gt;0 (alias money); accountId:int?=0 (alias account_id);
+          agency_id:int?=0 (alias agencyId); currency:string?=coins; note:string? (defaults account:&lt;id&gt; when
+          account supplied)</p>
+        <details>
+          <summary>Example success response</summary>
+          <pre><code>{
+  &quot;code&quot;: 200,
+  &quot;msg&quot;: null,
+  &quot;err&quot;: null,
+  &quot;data&quot;: {
+    &quot;id&quot;: 12,
+    &quot;created&quot;: true,
+    &quot;coins&quot;: 1000,
+    &quot;diamond&quot;: 0,
+    &quot;dollar_earnings&quot;: 0
+  }
+}</code></pre>
+        </details>
+        <p><strong>Handler errors:</strong> <code>invalid_amount</code>, <code>no_user</code>. See protocol for the
+          error envelope; downstream/database errors can also occur.</p>
+        <p class="notice">Legacy route present in the delivered source. This documents its existence, not a supported
+          cash-redemption product flow. Do not describe this handler as a wallet recharge integration or assume it is
+          disabled without checking the deployed code.</p>
+      </article>
+      <article class="endpoint" id="cash-my_cash_accounts">
+        <h3>POST /api/cash/my_cash_accounts</h3>
+        <p>List legacy payout accounts</p>
+        <p><strong>Headers:</strong> API-KEY; Auth-Token; Content-Type: application/json.</p>
+        <p><strong>Request:</strong> No endpoint-specific fields</p>
+        <details>
+          <summary>Example success response</summary>
+          <pre><code>{
+  &quot;code&quot;: 200,
+  &quot;msg&quot;: null,
+  &quot;err&quot;: null,
+  &quot;data&quot;: {
+    &quot;list&quot;: []
+  }
+}</code></pre>
+        </details>
+        <p class="notice">Legacy route present in the delivered source. This documents its existence, not a supported
+          cash-redemption product flow. Do not describe this handler as a wallet recharge integration or assume it is
+          disabled without checking the deployed code.</p>
+      </article>
+      <article class="endpoint" id="cash-charge_agency">
+        <h3>POST /api/cash/charge_agency</h3>
+        <p>List active agencies</p>
+        <p><strong>Headers:</strong> API-KEY; Auth-Token; Content-Type: application/json.</p>
+        <p><strong>Request:</strong> No endpoint-specific fields</p>
+        <details>
+          <summary>Example success response</summary>
+          <pre><code>{
+  &quot;code&quot;: 200,
+  &quot;msg&quot;: null,
+  &quot;err&quot;: null,
+  &quot;data&quot;: {
+    &quot;list&quot;: []
+  }
+}</code></pre>
+        </details>
+      </article>
+      <article class="endpoint" id="cash-cash_request_list">
+        <h3>POST /api/cash/cash_request_list</h3>
+        <p>Read current user&#x27;s legacy withdrawal requests</p>
+        <p><strong>Headers:</strong> API-KEY; Auth-Token; Content-Type: application/json.</p>
+        <p><strong>Request:</strong> No endpoint-specific fields</p>
+        <details>
+          <summary>Example success response</summary>
+          <pre><code>{
+  &quot;code&quot;: 200,
+  &quot;msg&quot;: null,
+  &quot;err&quot;: null,
+  &quot;data&quot;: {
+    &quot;list&quot;: []
+  }
+}</code></pre>
+        </details>
+        <p class="notice">Legacy route present in the delivered source. This documents its existence, not a supported
+          cash-redemption product flow. Do not describe this handler as a wallet recharge integration or assume it is
+          disabled without checking the deployed code.</p>
+      </article>
+      <article class="endpoint" id="cash-add_cash_account">
+        <h3>POST /api/cash/add_cash_account</h3>
+        <p>Create a legacy payout account</p>
+        <p><strong>Headers:</strong> API-KEY; Auth-Token; Content-Type: application/json.</p>
+        <p><strong>Request:</strong> type,name,account:string?=&#x27;&#x27; (provide all three for usable record)</p>
+        <details>
+          <summary>Example success response</summary>
+          <pre><code>{
+  &quot;code&quot;: 200,
+  &quot;msg&quot;: null,
+  &quot;err&quot;: null,
+  &quot;data&quot;: {
+    &quot;id&quot;: 1,
+    &quot;account&quot;: {
+      &quot;id&quot;: 1,
+      &quot;name&quot;: &quot;Demo&quot;
+    }
+  }
+}</code></pre>
+        </details>
+        <p class="notice">Legacy route present in the delivered source. This documents its existence, not a supported
+          cash-redemption product flow. Do not describe this handler as a wallet recharge integration or assume it is
+          disabled without checking the deployed code.</p>
+      </article>
+      <article class="endpoint" id="cash-delete_cash_account">
+        <h3>POST /api/cash/delete_cash_account</h3>
+        <p>Delete own legacy payout account</p>
+        <p><strong>Headers:</strong> API-KEY; Auth-Token; Content-Type: application/json.</p>
+        <p><strong>Request:</strong> id:int!</p>
+        <details>
+          <summary>Example success response</summary>
+          <pre><code>{
+  &quot;code&quot;: 200,
+  &quot;msg&quot;: null,
+  &quot;err&quot;: null,
+  &quot;data&quot;: {
+    &quot;deleted&quot;: true
+  }
+}</code></pre>
+        </details>
+        <p class="notice">Legacy route present in the delivered source. This documents its existence, not a supported
+          cash-redemption product flow. Do not describe this handler as a wallet recharge integration or assume it is
+          disabled without checking the deployed code.</p>
+      </article>
+    </section>
+    <section id="api-payment">
+      <h2>Payment endpoints</h2>
+      <article class="endpoint" id="payment-index">
+        <h3>POST /api/payment/index</h3>
+        <p>Read recharge products for the platform billing UI</p>
+        <p><strong>Headers:</strong> API-KEY; Auth-Token; Content-Type: application/json.</p>
+        <p><strong>Request:</strong> No endpoint-specific fields</p>
+        <details>
+          <summary>Example success response</summary>
+          <pre><code>{
+  &quot;code&quot;: 200,
+  &quot;msg&quot;: null,
+  &quot;err&quot;: null,
+  &quot;data&quot;: {
+    &quot;packages&quot;: [],
+    &quot;plans&quot;: [],
+    &quot;recharge_open&quot;: 1
+  }
+}</code></pre>
+        </details>
+      </article>
+      <article class="endpoint" id="payment-pay">
+        <h3>POST /api/payment/pay</h3>
+        <p>Verify platform purchase and credit once</p>
+        <p><strong>Headers:</strong> API-KEY; Auth-Token; Content-Type: application/json.</p>
+        <p><strong>Request:</strong> provider:string?=google (alias type; apple for iOS); product_id:string! (alias
+          android_product_id); token:string! (alias purchaseToken; Play purchase token or Apple receipt base64)</p>
+        <details>
+          <summary>Example success response</summary>
+          <pre><code>{
+  &quot;code&quot;: 200,
+  &quot;msg&quot;: null,
+  &quot;err&quot;: null,
+  &quot;data&quot;: {
+    &quot;id&quot;: 12,
+    &quot;order_id&quot;: &quot;EXAMPLE_ORDER&quot;,
+    &quot;coins&quot;: 1100,
+    &quot;diamond&quot;: 0,
+    &quot;user&quot;: {
+      &quot;uid&quot;: 42
+    }
+  }
+}</code></pre>
+        </details>
+        <p><strong>Handler errors:</strong> <code>invalid_payment_order</code>, <code>invalid_request</code>,
+          <code>no_charge_rule</code>, <code>repeated_charge</code>. See protocol for the error envelope;
+          downstream/database errors can also occur.</p>
+      </article>
+      <article class="endpoint" id="payment-userLog">
+        <h3>POST /api/payment/userLog</h3>
+        <p>Read current user&#x27;s payment history</p>
+        <p><strong>Headers:</strong> API-KEY; Auth-Token; Content-Type: application/json.</p>
+        <p><strong>Request:</strong> No endpoint-specific fields</p>
+        <details>
+          <summary>Example success response</summary>
+          <pre><code>{
+  &quot;code&quot;: 200,
+  &quot;msg&quot;: null,
+  &quot;err&quot;: null,
+  &quot;data&quot;: {
+    &quot;list&quot;: []
+  }
+}</code></pre>
+        </details>
+      </article>
+    </section>
+    <section id="api-guild">
+      <h2>Guild endpoints</h2>
+      <article class="endpoint" id="guild-index">
+        <h3>POST /api/guild/index</h3>
+        <p>List agencies or read one agency and its statistics</p>
+        <p><strong>Headers:</strong> API-KEY; Auth-Token; Content-Type: application/json.</p>
+        <p><strong>Request:</strong> id:int?=0 (alias guild_id, 0 lists agencies); uid:int?=current user (membership
+          lookup for single agency)</p>
+        <details>
+          <summary>Example success response</summary>
+          <pre><code>{
+  &quot;code&quot;: 200,
+  &quot;msg&quot;: null,
+  &quot;err&quot;: null,
+  &quot;data&quot;: {
+    &quot;list&quot;: [],
+    &quot;guilds&quot;: []
+  }
+}</code></pre>
+        </details>
+        <p><strong>Handler errors:</strong> <code>agency_not_found</code>. See protocol for the error envelope;
+          downstream/database errors can also occur.</p>
+      </article>
+      <article class="endpoint" id="guild-usersList">
+        <h3>POST /api/guild/usersList</h3>
+        <p>Read agency members</p>
+        <p><strong>Headers:</strong> API-KEY; Auth-Token; Content-Type: application/json.</p>
+        <p><strong>Request:</strong> id:int! (alias guild_id); p:int?=1 (alias page); limit:int?=50 (1–100)</p>
+        <details>
+          <summary>Example success response</summary>
+          <pre><code>{
+  &quot;code&quot;: 200,
+  &quot;msg&quot;: null,
+  &quot;err&quot;: null,
+  &quot;data&quot;: {
+    &quot;list&quot;: []
+  }
+}</code></pre>
+        </details>
+      </article>
+      <article class="endpoint" id="guild-requestUsersList">
+        <h3>POST /api/guild/requestUsersList</h3>
+        <p>Read agency join requests</p>
+        <p><strong>Headers:</strong> API-KEY; Auth-Token; Content-Type: application/json.</p>
+        <p><strong>Request:</strong> id:int! (alias guild_id); p:int?=1 (alias page); limit:int?=50 (1–100)</p>
+        <details>
+          <summary>Example success response</summary>
+          <pre><code>{
+  &quot;code&quot;: 200,
+  &quot;msg&quot;: null,
+  &quot;err&quot;: null,
+  &quot;data&quot;: {
+    &quot;list&quot;: []
+  }
+}</code></pre>
+        </details>
+      </article>
+      <article class="endpoint" id="guild-rooms">
+        <h3>POST /api/guild/rooms</h3>
+        <p>Read agency rooms</p>
+        <p><strong>Headers:</strong> API-KEY; Auth-Token; Content-Type: application/json.</p>
+        <p><strong>Request:</strong> id:int! (alias guild_id); p:int?=1 (alias page); limit:int?=50 (1–100)</p>
+        <details>
+          <summary>Example success response</summary>
+          <pre><code>{
+  &quot;code&quot;: 200,
+  &quot;msg&quot;: null,
+  &quot;err&quot;: null,
+  &quot;data&quot;: {
+    &quot;rooms&quot;: [],
+    &quot;list&quot;: []
+  }
+}</code></pre>
+        </details>
+      </article>
+      <article class="endpoint" id="guild-search">
+        <h3>POST /api/guild/search</h3>
+        <p>Search agencies</p>
+        <p><strong>Headers:</strong> API-KEY; Auth-Token; Content-Type: application/json.</p>
+        <p><strong>Request:</strong> search:string?=&#x27;&#x27; (alias name)</p>
+        <details>
+          <summary>Example success response</summary>
+          <pre><code>{
+  &quot;code&quot;: 200,
+  &quot;msg&quot;: null,
+  &quot;err&quot;: null,
+  &quot;data&quot;: {
+    &quot;list&quot;: []
+  }
+}</code></pre>
+        </details>
+      </article>
+      <article class="endpoint" id="guild-addRequest">
+        <h3>POST /api/guild/addRequest</h3>
+        <p>Request agency membership</p>
+        <p><strong>Headers:</strong> API-KEY; Auth-Token; Content-Type: application/json.</p>
+        <p><strong>Request:</strong> id:int! (alias guild_id)</p>
+        <details>
+          <summary>Example success response</summary>
+          <pre><code>{
+  &quot;code&quot;: 200,
+  &quot;msg&quot;: null,
+  &quot;err&quot;: null,
+  &quot;data&quot;: {
+    &quot;requested&quot;: true,
+    &quot;user&quot;: {
+      &quot;uid&quot;: 42
+    }
+  }
+}</code></pre>
+        </details>
+      </article>
+      <article class="endpoint" id="guild-requestState">
+        <h3>POST /api/guild/requestState</h3>
+        <p>Update membership request</p>
+        <p><strong>Headers:</strong> API-KEY; Auth-Token; Content-Type: application/json.</p>
+        <p><strong>Request:</strong> request_id:int (alias id) or touid:int (aliases uid,user_id) with guild_id:int
+          (alias agency_id; absent resolves owned agency); state:int?=9 (9 accepts a request, 0 removes membership;
+          other states recorded on the request)</p>
+        <details>
+          <summary>Example success response</summary>
+          <pre><code>{
+  &quot;code&quot;: 200,
+  &quot;msg&quot;: null,
+  &quot;err&quot;: null,
+  &quot;data&quot;: {
+    &quot;updated&quot;: true
+  }
+}</code></pre>
+        </details>
+      </article>
+      <article class="endpoint" id="guild-update">
+        <h3>POST /api/guild/update</h3>
+        <p>Update an agency owned by current user</p>
+        <p><strong>Headers:</strong> API-KEY; Auth-Token; Content-Type: application/json.</p>
+        <p><strong>Request:</strong> id:int? (alias agency_id, absent resolves owned agency);
+          name,notice,description,icon:string? (omitted unchanged)</p>
+        <details>
+          <summary>Example success response</summary>
+          <pre><code>{
+  &quot;code&quot;: 200,
+  &quot;msg&quot;: null,
+  &quot;err&quot;: null,
+  &quot;data&quot;: {
+    &quot;agency&quot;: {
+      &quot;id&quot;: 3,
+      &quot;name&quot;: &quot;Demo agency&quot;
+    }
+  }
+}</code></pre>
+        </details>
+        <p><strong>Handler errors:</strong> <code>permission_denied</code>. See protocol for the error envelope;
+          downstream/database errors can also occur.</p>
+      </article>
+    </section>
+    <section id="api-rocket">
+      <h2>Rocket endpoints</h2>
+      <article class="endpoint" id="rocket-index">
+        <h3>POST /api/rocket/index</h3>
+        <p>Read Rocket tiers, current progress and reset countdown</p>
+        <p><strong>Headers:</strong> API-KEY; Auth-Token; Content-Type: application/json.</p>
+        <p><strong>Request:</strong> rid:int?=0 (alias liveuid; room ID, fallback owner UID lookup)</p>
+        <details>
+          <summary>Example success response</summary>
+          <pre><code>{
+  &quot;code&quot;: 200,
+  &quot;msg&quot;: null,
+  &quot;err&quot;: null,
+  &quot;data&quot;: {
+    &quot;levels&quot;: [],
+    &quot;list&quot;: [],
+    &quot;myLevel&quot;: null,
+    &quot;rocket_level&quot;: null,
+    &quot;live&quot;: null,
+    &quot;sec&quot;: 3600
+  }
+}</code></pre>
+        </details>
+      </article>
+      <article class="endpoint" id="rocket-ranking">
+        <h3>POST /api/rocket/ranking</h3>
+        <p>Read current day&#x27;s Rocket contributors</p>
+        <p><strong>Headers:</strong> API-KEY; Auth-Token; Content-Type: application/json.</p>
+        <p><strong>Request:</strong> rid:int?=0 (alias liveuid; 0 all rooms)</p>
+        <details>
+          <summary>Example success response</summary>
+          <pre><code>{
+  &quot;code&quot;: 200,
+  &quot;msg&quot;: null,
+  &quot;err&quot;: null,
+  &quot;data&quot;: {
+    &quot;list&quot;: [],
+    &quot;sec&quot;: 3600
+  }
+}</code></pre>
+        </details>
+      </article>
+    </section>
+    <section id="api-notification">
+      <h2>Notification endpoints</h2>
+      <article class="endpoint" id="notification-index">
+        <h3>POST /api/notification/index</h3>
+        <p>Read notifications and mark returned personal records read</p>
+        <p><strong>Headers:</strong> API-KEY; Auth-Token; Content-Type: application/json.</p>
+        <p><strong>Request:</strong> p:int?=1 (alias page); limit:int?=20 (1–50); type:string or array? (alias types;
+          comma-separated string or actual array of supported notification types, not a JSON-encoded string)</p>
+        <details>
+          <summary>Example success response</summary>
+          <pre><code>{
+  &quot;code&quot;: 200,
+  &quot;msg&quot;: null,
+  &quot;err&quot;: null,
+  &quot;data&quot;: {
+    &quot;list&quot;: [],
+    &quot;page&quot;: 1,
+    &quot;limit&quot;: 20,
+    &quot;unread_count&quot;: 0
+  }
+}</code></pre>
+        </details>
+      </article>
+      <article class="endpoint" id="notification-settings">
+        <h3>POST /api/notification/settings</h3>
+        <p>Read push preferences</p>
+        <p><strong>Headers:</strong> API-KEY; Auth-Token; Content-Type: application/json.</p>
+        <p><strong>Request:</strong> No endpoint-specific fields</p>
+        <details>
+          <summary>Example success response</summary>
+          <pre><code>{
+  &quot;code&quot;: 200,
+  &quot;msg&quot;: null,
+  &quot;err&quot;: null,
+  &quot;data&quot;: {
+    &quot;settings&quot;: {
+      &quot;live_started&quot;: true,
+      &quot;new_follower&quot;: true,
+      &quot;post_interaction&quot;: true,
+      &quot;store_item_or_vip&quot;: true,
+      &quot;private_message&quot;: true
+    }
+  }
+}</code></pre>
+        </details>
+      </article>
+      <article class="endpoint" id="notification-unreadCount">
+        <h3>POST /api/notification/unreadCount</h3>
+        <p>Read notification badge count</p>
+        <p><strong>Headers:</strong> API-KEY; Auth-Token; Content-Type: application/json.</p>
+        <p><strong>Request:</strong> No endpoint-specific fields</p>
+        <details>
+          <summary>Example success response</summary>
+          <pre><code>{
+  &quot;code&quot;: 200,
+  &quot;msg&quot;: null,
+  &quot;err&quot;: null,
+  &quot;data&quot;: {
+    &quot;unread_count&quot;: 0
+  }
+}</code></pre>
+        </details>
+      </article>
+      <article class="endpoint" id="notification-updateSettings">
+        <h3>POST /api/notification/updateSettings</h3>
+        <p>Update push preferences</p>
+        <p><strong>Headers:</strong> API-KEY; Auth-Token; Content-Type: application/json.</p>
+        <p><strong>Request:</strong> settings:object? (or JSON string or top-level fields); keys
+          live_started,new_follower,post_interaction,store_item_or_vip,private_message; values 0/1 or boolean; omitted
+          unchanged</p>
+        <details>
+          <summary>Example success response</summary>
+          <pre><code>{
+  &quot;code&quot;: 200,
+  &quot;msg&quot;: null,
+  &quot;err&quot;: null,
+  &quot;data&quot;: {
+    &quot;settings&quot;: {
+      &quot;live_started&quot;: true,
+      &quot;new_follower&quot;: true,
+      &quot;post_interaction&quot;: true,
+      &quot;store_item_or_vip&quot;: true,
+      &quot;private_message&quot;: false
+    }
+  }
+}</code></pre>
+        </details>
+      </article>
+    </section>
+    <section id="api-media">
+      <h2>Media endpoints</h2>
+      <article class="endpoint" id="media-videoCreate">
+        <h3>POST /api/media/videoCreate</h3>
+        <p>Register an already uploaded video</p>
+        <p><strong>Headers:</strong> API-KEY; Auth-Token; Content-Type: application/json.</p>
+        <p><strong>Request:</strong> description:string?=&#x27;&#x27;; url:string?=&#x27;&#x27; (alias video);
+          thum,gif:string?=&#x27;&#x27;; multi_url:string?=&#x27;[]&#x27; (JSON-encoded array); duration:number?=0;
+          width,height:int?=0</p>
+        <details>
+          <summary>Example success response</summary>
+          <pre><code>{
+  &quot;code&quot;: 200,
+  &quot;msg&quot;: null,
+  &quot;err&quot;: null,
+  &quot;data&quot;: {
+    &quot;video&quot;: {
+      &quot;id&quot;: 5,
+      &quot;uid&quot;: 42,
+      &quot;url&quot;: &quot;https://example.com/video.mp4&quot;,
+      &quot;state&quot;: 1
+    }
+  }
+}</code></pre>
+        </details>
+      </article>
+      <article class="endpoint" id="media-videoUploadPlan">
+        <h3>POST /api/media/videoUploadPlan</h3>
+        <p>Get upload locations for video variants and thumbnail</p>
+        <p><strong>Headers:</strong> API-KEY; Auth-Token; Content-Type: application/json.</p>
+        <p><strong>Request:</strong> No endpoint-specific fields; this does not transcode video</p>
+        <details>
+          <summary>Example success response</summary>
+          <pre><code>{
+  &quot;code&quot;: 200,
+  &quot;msg&quot;: null,
+  &quot;err&quot;: null,
+  &quot;data&quot;: {
+    &quot;provider&quot;: &quot;server&quot;,
+    &quot;qualities&quot;: [
+      {
+        &quot;quality&quot;: &quot;360p&quot;,
+        &quot;path&quot;: &quot;videos/42/123/360p.mp4&quot;,
+        &quot;url&quot;: &quot;https://example.com/server_upload.php/videos/42/123/360p.mp4?expires=123&amp;token=SIGNED&quot;
+      }
+    ],
+    &quot;thumbnail_path&quot;: &quot;videos/42/123/thumb.jpg&quot;,
+    &quot;thumbnail_url&quot;: &quot;https://example.com/server_upload.php/videos/42/123/thumb.jpg?expires=123&amp;token=SIGNED&quot;,
+    &quot;headers&quot;: []
+  }
+}</code></pre>
+        </details>
+      </article>
+    </section>
+    <section id="api-cp">
+      <h2>Cp endpoints</h2>
+      <article class="endpoint" id="cp-ranking">
+        <h3>POST /api/cp/ranking</h3>
+        <p>Compatibility stub: empty result</p>
+        <p><strong>Headers:</strong> API-KEY; Auth-Token; Content-Type: application/json.</p>
+        <p><strong>Request:</strong> No fields consumed</p>
+        <details>
+          <summary>Example success response</summary>
+          <pre><code>{
+  &quot;code&quot;: 200,
+  &quot;msg&quot;: null,
+  &quot;err&quot;: null,
+  &quot;data&quot;: {
+    &quot;list&quot;: []
+  }
+}</code></pre>
+        </details>
+      </article>
+      <article class="endpoint" id="cp-changeCpState">
+        <h3>POST /api/cp/changeCpState</h3>
+        <p>Compatibility stub: no relationship state changes</p>
+        <p><strong>Headers:</strong> API-KEY; Auth-Token; Content-Type: application/json.</p>
+        <p><strong>Request:</strong> No fields consumed</p>
+        <details>
+          <summary>Example success response</summary>
+          <pre><code>{
+  &quot;code&quot;: 200,
+  &quot;msg&quot;: null,
+  &quot;err&quot;: null,
+  &quot;data&quot;: {
+    &quot;updated&quot;: true
+  }
+}</code></pre>
+        </details>
+      </article>
+      <article class="endpoint" id="cp-useCard">
+        <h3>POST /api/cp/useCard</h3>
+        <p>Compatibility stub: no card use implemented</p>
+        <p><strong>Headers:</strong> API-KEY; Auth-Token; Content-Type: application/json.</p>
+        <p><strong>Request:</strong> No fields consumed</p>
+        <details>
+          <summary>Example success response</summary>
+          <pre><code>{
+  &quot;code&quot;: 200,
+  &quot;msg&quot;: null,
+  &quot;err&quot;: null,
+  &quot;data&quot;: {
+    &quot;used&quot;: true
+  }
+}</code></pre>
+        </details>
+      </article>
+    </section>
+    <section id="api-admin">
+      <h2>Admin endpoints</h2>
+      <article class="endpoint" id="admin-login">
+        <h3>POST /api/admin/login</h3>
+        <p>Create separate admin session</p>
+        <p><strong>Headers:</strong> API-KEY; no prior session; Content-Type: application/json.</p>
+        <p><strong>Request:</strong> email:string!; password:string!</p>
+        <details>
+          <summary>Example success response</summary>
+          <pre><code>{
+  &quot;code&quot;: 200,
+  &quot;msg&quot;: null,
+  &quot;err&quot;: null,
+  &quot;data&quot;: {
+    &quot;admin&quot;: {
+      &quot;id&quot;: 2,
+      &quot;name&quot;: &quot;Moderator&quot;,
+      &quot;email&quot;: &quot;moderator@example.com&quot;,
+      &quot;roles&quot;: [],
+      &quot;permissions&quot;: [
+        &quot;dashboard.view&quot;
+      ]
+    },
+    &quot;admin_token&quot;: &quot;ADMIN_SESSION_TOKEN&quot;
+  }
+}</code></pre>
+        </details>
+        <p><strong>Handler errors:</strong> <code>invalid_admin_credentials</code>. See protocol for the error envelope;
+          downstream/database errors can also occur.</p>
+      </article>
+      <article class="endpoint" id="admin-logout">
+        <h3>POST /api/admin/logout</h3>
+        <p>Revoke the cookie-backed admin session</p>
+        <p><strong>Headers:</strong> API-KEY; admin session / Admin-Token; Content-Type: application/json.</p>
+        <p><strong>Request:</strong> No endpoint-specific fields; preserve session cookie from login</p>
+        <details>
+          <summary>Example success response</summary>
+          <pre><code>{
+  &quot;code&quot;: 200,
+  &quot;msg&quot;: null,
+  &quot;err&quot;: null,
+  &quot;data&quot;: {
+    &quot;logout&quot;: true
+  }
+}</code></pre>
+        </details>
+      </article>
+      <article class="endpoint" id="admin-me">
+        <h3>POST /api/admin/me</h3>
+        <p>Read admin identity and permissions</p>
+        <p><strong>Headers:</strong> API-KEY; admin session / Admin-Token; Content-Type: application/json.</p>
+        <p><strong>Request:</strong> No endpoint-specific fields; dashboard.view required</p>
+        <details>
+          <summary>Example success response</summary>
+          <pre><code>{
+  &quot;code&quot;: 200,
+  &quot;msg&quot;: null,
+  &quot;err&quot;: null,
+  &quot;data&quot;: {
+    &quot;admin&quot;: {
+      &quot;id&quot;: 2,
+      &quot;name&quot;: &quot;Moderator&quot;,
+      &quot;permissions&quot;: [
+        &quot;dashboard.view&quot;
+      ]
+    }
+  }
+}</code></pre>
+        </details>
+      </article>
+      <article class="endpoint" id="admin-index">
+        <h3>POST /api/admin/index</h3>
+        <p>Dashboard counters</p>
+        <p><strong>Headers:</strong> API-KEY; admin session / Admin-Token; Content-Type: application/json.</p>
+        <p><strong>Request:</strong> No endpoint-specific fields; dashboard.view required</p>
+        <details>
+          <summary>Example success response</summary>
+          <pre><code>{
+  &quot;code&quot;: 200,
+  &quot;msg&quot;: null,
+  &quot;err&quot;: null,
+  &quot;data&quot;: {
+    &quot;users&quot;: 0,
+    &quot;rooms&quot;: 0,
+    &quot;active_rooms&quot;: 0,
+    &quot;vip_users&quot;: 0,
+    &quot;store_items&quot;: 0,
+    &quot;recent_transactions&quot;: [],
+    &quot;recent_reports&quot;: []
+  }
+}</code></pre>
+        </details>
+      </article>
+      <article class="endpoint" id="admin-table">
+        <h3>POST /api/admin/table</h3>
+        <p>Read an allowed management table</p>
+        <p><strong>Headers:</strong> API-KEY; admin session / Admin-Token; Content-Type: application/json.</p>
+        <p><strong>Request:</strong> table:string!; p:int?=1 (alias page); limit:int? (table-specific default, max 200);
+          see table catalogue for permission</p>
+        <details>
+          <summary>Example success response</summary>
+          <pre><code>{
+  &quot;code&quot;: 200,
+  &quot;msg&quot;: null,
+  &quot;err&quot;: null,
+  &quot;data&quot;: {
+    &quot;list&quot;: [],
+    &quot;rows&quot;: [],
+    &quot;page&quot;: 1,
+    &quot;limit&quot;: 50
+  }
+}</code></pre>
+        </details>
+        <p><strong>Handler errors:</strong> <code>invalid_table</code>. See protocol for the error envelope;
+          downstream/database errors can also occur.</p>
+      </article>
+      <article class="endpoint" id="admin-saveTable">
+        <h3>POST /api/admin/saveTable</h3>
+        <p>Create/update an allowed management record</p>
+        <p><strong>Headers:</strong> API-KEY; admin session / Admin-Token; Content-Type: application/json.</p>
+        <p><strong>Request:</strong> table:string!; id:int?=0 (0 inserts); permitted table fields only, listed below;
+          table permission required</p>
+        <details>
+          <summary>Example success response</summary>
+          <pre><code>{
+  &quot;code&quot;: 200,
+  &quot;msg&quot;: null,
+  &quot;err&quot;: null,
+  &quot;data&quot;: {
+    &quot;id&quot;: 5,
+    &quot;saved&quot;: true
+  }
+}</code></pre>
+        </details>
+        <p><strong>Handler errors:</strong> <code>empty_payload</code>, <code>invalid_inventory_item_type</code>,
+          <code>invalid_level_type</code>, <code>invalid_rocket_reward_type</code>, <code>invalid_table</code>,
+          <code>invalid_user_position</code>. See protocol for the error envelope; downstream/database errors can also
+          occur.</p>
+      </article>
+      <article class="endpoint" id="admin-deleteTable">
+        <h3>POST /api/admin/deleteTable</h3>
+        <p>Delete or disable an allowed record</p>
+        <p><strong>Headers:</strong> API-KEY; admin session / Admin-Token; Content-Type: application/json.</p>
+        <p><strong>Request:</strong> table:string!; id:int!; table-specific permission required; agencies requires
+          agencies.delete</p>
+        <details>
+          <summary>Example success response</summary>
+          <pre><code>{
+  &quot;code&quot;: 200,
+  &quot;msg&quot;: null,
+  &quot;err&quot;: null,
+  &quot;data&quot;: {
+    &quot;deleted&quot;: true
+  }
+}</code></pre>
+        </details>
+        <p><strong>Handler errors:</strong> <code>comment_not_found</code>, <code>invalid_table</code>. See protocol for
+          the error envelope; downstream/database errors can also occur.</p>
+      </article>
+      <article class="endpoint" id="admin-settings">
+        <h3>POST /api/admin/settings</h3>
+        <p>Read application settings</p>
+        <p><strong>Headers:</strong> API-KEY; admin session / Admin-Token; Content-Type: application/json.</p>
+        <p><strong>Request:</strong> No endpoint-specific fields; settings.view required</p>
+        <details>
+          <summary>Example success response</summary>
+          <pre><code>{
+  &quot;code&quot;: 200,
+  &quot;msg&quot;: null,
+  &quot;err&quot;: null,
+  &quot;data&quot;: {
+    &quot;list&quot;: []
+  }
+}</code></pre>
+        </details>
+      </article>
+      <article class="endpoint" id="admin-saveSetting">
+        <h3>POST /api/admin/saveSetting</h3>
+        <p>Save application setting</p>
+        <p><strong>Headers:</strong> API-KEY; admin session / Admin-Token; Content-Type: application/json.</p>
+        <p><strong>Request:</strong> setting_key:string!; setting_value:string?=&#x27;&#x27;; group_key:string?=app;
+          is_secret:int?=0; settings.manage required</p>
+        <details>
+          <summary>Example success response</summary>
+          <pre><code>{
+  &quot;code&quot;: 200,
+  &quot;msg&quot;: null,
+  &quot;err&quot;: null,
+  &quot;data&quot;: {
+    &quot;saved&quot;: true
+  }
+}</code></pre>
+        </details>
+        <p><strong>Handler errors:</strong> <code>invalid_image_storage_driver</code>, <code>method_not_allowed</code>.
+          See protocol for the error envelope; downstream/database errors can also occur.</p>
+      </article>
+      <article class="endpoint" id="admin-rechargeState">
+        <h3>POST /api/admin/rechargeState</h3>
+        <p>Legacy withdrawal review despite the route name</p>
+        <p><strong>Headers:</strong> API-KEY; admin session / Admin-Token; Content-Type: application/json.</p>
+        <p><strong>Request:</strong> id:int!; status:int?=9 (valid 0,1,2,3,9); transactions.manage required</p>
+        <details>
+          <summary>Example success response</summary>
+          <pre><code>{
+  &quot;code&quot;: 200,
+  &quot;msg&quot;: null,
+  &quot;err&quot;: null,
+  &quot;data&quot;: {
+    &quot;updated&quot;: true,
+    &quot;request&quot;: {
+      &quot;id&quot;: 12
+    }
+  }
+}</code></pre>
+        </details>
+        <p class="notice">Legacy route present in the delivered source. This documents its existence, not a supported
+          cash-redemption product flow. Do not describe this handler as a wallet recharge integration or assume it is
+          disabled without checking the deployed code.</p>
+      </article>
+    </section>
+    <section id="admin-tables">
+      <h2>Admin management field catalogue</h2>
+      <p>For saveTable, fields omitted on update remain unchanged; insert records must satisfy database required columns
+        and foreign keys. State accepts 0,1,2,3,9. Level type accepts consumption,gifter,charge,anchor; Rocket reward
+        type accepts coins,gift,equipment,vip,diamonds; inventory item_type is store or gift. rooms_background maps to
+        media_assets with type=room_bg. This table catalogue excludes legacy database-game configuration. GamePix
+        categories and blocks are documented in <a href="gamepix.html">the GamePix guide</a>.</p>
+      <div class="table-scroll">
+        <table>
+          <thead>
+            <tr>
+              <th>table</th>
+              <th>Write permission</th>
+              <th>Writable fields</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><code>users</code></td>
+              <td><code>users.edit</code></td>
+              <td>name, username, email, country, birthday, comment, avatar, type, pos, state, coins, diamond</td>
+            </tr>
+            <tr>
+              <td><code>rooms</code></td>
+              <td><code>rooms.edit</code></td>
+              <td>title, type, state, icon, bg, password, seat_count, is_live, allow_messages, allow_mic, carizma</td>
+            </tr>
+            <tr>
+              <td><code>vip_packages</code></td>
+              <td><code>vip.manage</code></td>
+              <td>num, state, icon, profile_frame, bg, entry_effect, name_entry_effect, frame, bubble, price,
+                renewal_price, days, color, sort_order</td>
+            </tr>
+            <tr>
+              <td><code>vip_privileges</code></td>
+              <td><code>vip.manage</code></td>
+              <td>vip_id, shop_item, icon, state, type, name, sort_order</td>
+            </tr>
+            <tr>
+              <td><code>store_items</code></td>
+              <td><code>store.manage</code></td>
+              <td>name, img, animation, type, type_state, state, days, price, price_type, sort_order</td>
+            </tr>
+            <tr>
+              <td><code>gifts</code></td>
+              <td><code>store.manage</code></td>
+              <td>name, type, mark, coins, icon, anim, is_all_notify, is_cp, global_notify_lvl, state, sort_order</td>
+            </tr>
+            <tr>
+              <td><code>user_inventory</code></td>
+              <td><code>store.manage</code></td>
+              <td>uid, item_type, item_id, quantity, active, expires_at, state</td>
+            </tr>
+            <tr>
+              <td><code>reports</code></td>
+              <td><code>reports.manage</code></td>
+              <td>status, reason</td>
+            </tr>
+            <tr>
+              <td><code>posts</code></td>
+              <td><code>posts.manage</code></td>
+              <td>title, description, url, state</td>
+            </tr>
+            <tr>
+              <td><code>comments</code></td>
+              <td><code>posts.manage</code></td>
+              <td>content, state</td>
+            </tr>
+            <tr>
+              <td><code>agencies</code></td>
+              <td><code>agencies.edit</code></td>
+              <td>uid, name, icon, badge, notice, description, percentage, level, state</td>
+            </tr>
+            <tr>
+              <td><code>agency_members</code></td>
+              <td><code>agencies.members.edit</code></td>
+              <td>agency_id, uid, role, state</td>
+            </tr>
+            <tr>
+              <td><code>banners</code></td>
+              <td><code>content.manage</code></td>
+              <td>title, image, url, state, sort_order</td>
+            </tr>
+            <tr>
+              <td><code>rooms_background</code></td>
+              <td><code>content.manage</code></td>
+              <td>name, url, state, sort_order</td>
+            </tr>
+            <tr>
+              <td><code>media_assets</code></td>
+              <td><code>content.manage</code></td>
+              <td>type, name, url, state, sort_order</td>
+            </tr>
+            <tr>
+              <td><code>emojis</code></td>
+              <td><code>content.manage</code></td>
+              <td>name, icon, state, sort_order</td>
+            </tr>
+            <tr>
+              <td><code>levels</code></td>
+              <td><code>content.manage</code></td>
+              <td>type, lvl, points, icon, privileges</td>
+            </tr>
+            <tr>
+              <td><code>medals</code></td>
+              <td><code>content.manage</code></td>
+              <td>name, icon, time, target, target_type, target_id, type, sort_order, sort, lvl, level_id, state</td>
+            </tr>
+            <tr>
+              <td><code>recharge_packages</code></td>
+              <td><code>content.manage</code></td>
+              <td>android_product_id, ios_product_id, name, coins, diamonds, usd_price, state, sort_order</td>
+            </tr>
+            <tr>
+              <td><code>rocket_levels</code></td>
+              <td><code>content.manage</code></td>
+              <td>lvl, name, score, icon, global, anim, icon_anim, state</td>
+            </tr>
+            <tr>
+              <td><code>rocket_rewards</code></td>
+              <td><code>content.manage</code></td>
+              <td>level_id, lvl, title, reward_type, item_id, quantity, days, state</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <p>admin/table read permissions: users → users.view; rooms/room_members/room_seats → rooms.view;
+        vip_packages/vip_privileges/user_vips → vip.view; store_items/user_inventory/gifts → store.view; agencies →
+        agencies.view; agency_members/agency_requests → agencies.members.view; posts/comments → posts.view;
+        reports/conversations/messages → reports.view;
+        recharge_requests/wallet_transactions/payment_logs/gift_transactions → transactions.view;
+        medals/levels/recharge_packages/rocket_levels/rocket_rewards/rooms_background → content.view; app_settings →
+        settings.view; admin_roles/admin_permissions/admin_users → roles.view; admin_activity_logs → audit.view. A table
+        writable by saveTable is not necessarily available via table.</p>
+    </section>
+    <section id="compatibility">
+      <h2>Uploads and inherited compatibility routes</h2>
+      <p><code>helper/globalUploadFile</code> returns an upload plan. For server storage, PUT raw bytes to the exact
+        signed upload_url; preserve its query string. Success is HTTP 200 with plain-text <code>OK</code>.
+        Expired/invalid signatures return HTTP 403 with <code>Invalid upload token</code>. GET on the saved URL serves
+        the file. Maximum upload size is 26,214,400 bytes (25 MiB); extensions: jpg,jpeg,png,gif,webp,svg,svga,mp4. For
+        Bunny storage, the plan contains a relative upload path and AccessKey header; use the configured Bunny storage
+        endpoint and display the CDN URL, never the storage key. This binary upload is separate from JSON controller
+        POST requests.</p>
+      <p>Live, Livebox, Guild and Rocket inherit public Room methods. Gift inherits Live methods and its inherited Room
+        methods. Their inherited createRoom/updateRoom/backgroundList/changeRoomSeatsLng (and index where not
+        overridden) use the same contracts; Gift's inherited live actions follow the corresponding /api/live entries.
+        Integrations should use the canonical /api/room and /api/live routes above. Constructors and internal helper
+        methods are not API endpoints. GamePix configuration is documented separately in <a
+          href="gamepix.html#gamepix-config">the GamePix API and setup guide</a>; these 110 entries cover non-game
+        controllers.</p>
+      <p>Reconciliation: after reconnect, re-read room, wallet, messages and inventory through PHP. Socket broadcasts
+        are transient notifications, not transaction receipts. Never retry purchases or gifts blindly after an ambiguous
+        timeout; inspect payment/userLog or transaction records first.</p>
+    </section>
+  </main>
+  <script src="assets/documentation.js?v=20260919"></script>
+</body>
+
+</html>

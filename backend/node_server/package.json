@@ -1,0 +1,22 @@
+{
+  "name": "appchat-socket",
+  "version": "1.0.0",
+  "main": "s1.js",
+  "scripts": {
+    "start": "node s1.js"
+  },
+  "keywords": [
+    "appchat",
+    "socket.io",
+    "redis"
+  ],
+  "author": "",
+  "type": "module",
+  "license": "ISC",
+  "description": "AppChat Socket.IO gateway",
+  "dependencies": {
+    "express": "^5.1.0",
+    "redis": "^4.7.0",
+    "socket.io": "^4.8.1"
+  }
+}

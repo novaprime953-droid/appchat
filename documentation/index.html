@@ -1,0 +1,531 @@
+﻿<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AppChat Documentation</title>
+  <link rel="stylesheet" href="assets/documentation.css?v=20260919">
+</head>
+<body>
+  <aside>
+    <strong>AppChat 1.0.0</strong>
+    <input id="search" placeholder="Search documentation">
+    <nav id="toc"></nav>
+  </aside>
+  <main>
+    <section id="developer-operator-guides">
+      <h2>Developer and Operator Reference</h2>
+      <p>Use these offline guides alongside installation. They describe the delivered source and distinguish implemented behavior from compatibility stubs and operator setup.</p>
+      <ul>
+        <li><a href="customization.html">Customization: name, identifiers, colors, logo, icon and splash</a></li>
+        <li><a href="backend-deployment.html">Production deployment: Nginx, PHP-FPM, HTTPS/WSS and PM2</a></li>
+        <li><a href="gamepix.html">GamePix games: publisher SID, categories, blocking and device checks</a></li>
+        <li><a href="third-party-services.html">Third-party services and buyer cost responsibility</a></li>
+        <li><a href="api-reference.html">PHP API: 110 endpoint entries, methods, headers, request fields, responses and errors</a></li>
+        <li><a href="socket-events.html">Socket.IO: event directions, payloads, connection and recovery</a></li>
+        <li><a href="configuration.html">Flutter configuration: every key, type, default and requirement</a></li>
+        <li><a href="ios-release.html">iOS: Xcode, signing, provisioning, TestFlight and App Store Connect</a></li>
+        <li><a href="admin-permissions.html">Admin roles: create a moderator and verify restricted access</a></li>
+        <li><a href="operations.html">Background processes and troubleshooting with real error examples</a></li>
+        <li><a href="webview-maintenance.html">WebView: hosted dependency and historical fork maintenance</a></li>
+        <li><a href="visual-walkthroughs.html">Feature walkthroughs and actual admin screenshots</a></li>
+      </ul>
+      <p>GamePix online games are included in the current buyer source; follow the dedicated GamePix guide for account configuration and testing. Actual device screenshots for mobile gift/recharge/store/VIP flows remain pending and are identified in the visual guide.</p>
+    </section>
+    <section>
+      <h1>AppChat Installation Documentation</h1>
+      <p>AppChat is a Flutter social live voice chat platform with PHP API, admin dashboard, MySQL database, Redis, Socket.IO real-time server, Firebase notifications, Agora audio rooms, Google Sign-In, GamePix online HTML5 games, non-redeemable in-app wallet balances, gifts, store assets, VIP levels, Rocket levels, rankings, agencies, and moderation tools.</p>
+      <p>This documentation is written for first-time buyers. Follow the setup order carefully and replace every placeholder value before publishing the app.</p>
+      <p><strong>Application identifiers:</strong> The source and documentation use AppChat branding, <code>APPCHAT_</code> Flutter configuration keys, and <code>com.appchat.live</code> as the default Android and iOS identifier.</p>
+    </section>
+
+    <section>
+      <h2>Included Files</h2>
+      <ul>
+        <li><code>flutter_app</code>: Flutter mobile app source.</li>
+        <li><code>backend/php_api</code>: PHP API, admin dashboard, uploads, Agora token support, Firebase push sender, and Google Play verification.</li>
+        <li><code>backend/node_server</code>: Node.js Socket.IO server. Entry file: <code>s1.js</code>.</li>
+        <li><code>database/appchat_clean_install.sql</code>: one complete SQL installer. No migrations are required.</li>
+        <li><code>documentation</code>, <code>changelog</code>, and <code>license_information</code>: buyer documentation and notices.</li>
+      </ul>
+    </section>
+
+    <section>
+      <h2>Quick Start Summary</h2>
+      <p>Use this summary when you only need the critical setup order. The detailed sections below explain each step.</p>
+      <ol>
+        <li>Create the MySQL database and import <code>Main_File/database/appchat_clean_install.sql</code>.</li>
+        <li>Upload <code>Main_File/backend/php_api</code>, copy <code>.env.example</code> to <code>.env</code>, fill database/API/Redis/service values, and run Composer.</li>
+        <li>Upload <code>Main_File/backend/node_server</code>, configure its environment file, install npm packages, and run <code>s1.js</code> with PM2.</li>
+        <li>Configure HTTPS for the PHP API and WSS reverse proxy for Socket.IO.</li>
+        <li>Configure Firebase Android/iOS client files, Firebase backend service account, Agora credentials, Google Play verification, and Apple receipt verification.</li>
+        <li>Set the Flutter API URL, API key, socket host, socket port, package/bundle identifier, app name, icon, splash screen, and signing files.</li>
+        <li>Create matching Google Play and App Store in-app product IDs in the recharge package records, then test purchases with official tester accounts.</li>
+      </ol>
+    </section>
+
+    <section>
+      <h2>Product Features</h2>
+      <ul>
+        <li>Public and private live voice rooms with Agora RTC.</li>
+        <li>Multi-seat room experience with host, speakers, room members, messages, and gifts.</li>
+        <li>Socket.IO real-time communication with Redis presence, room state, token lookup, cache, and pub/sub.</li>
+        <li>User profiles, followers, visitors, badges, levels, VIP state, posts, comments, and rankings.</li>
+        <li>Wallet balances, recharge packages, non-redeemable gifts, and admin transaction review.</li>
+        <li>Admin management for users, rooms, reports, agencies, posts/comments, gifts, store items, VIP packages, levels, Rocket levels, roles, permissions, settings, and audit logs where enabled in source.</li>
+        <li>GamePix HTML5 game catalogue inside voice rooms, with categories, pagination and an embedded player. Games require internet and an authorized publisher SID.</li>
+        <li>Firebase Cloud Messaging and Google Sign-In support.</li>
+        <li>Google Play consumable in-app purchase verification in the PHP backend.</li>
+      </ul>
+      <p>The included standard digital asset pack contains exactly 10 emojis, 5 profile frames, 5 entrance effects, 3 VIP levels, and 3 Rocket levels. The default package remains complete and usable with the included assets.</p>
+    </section>
+
+    <section>
+      <h2>Included Assets</h2>
+      <p>The standard AppChat package includes ready-made starter content. These counts describe the default content included with the CodeCanyon purchase, not a technical limit of the system.</p>
+      <ul>
+        <li><strong>10 Emojis</strong>: records in <code>emojis</code>, media under <code>backend/php_api/public/uploads/appchat_seed_assets/emojis/server</code>.</li>
+        <li><strong>5 Profile Frames</strong>: records in <code>store_items</code> with <code>type = 0</code>, media under <code>backend/php_api/public/uploads/appchat_seed_assets/store_items/frame</code>.</li>
+        <li><strong>5 Entrance Effects</strong>: records in <code>store_items</code> with <code>type = 2</code>, media under <code>backend/php_api/public/uploads/appchat_seed_assets/store_items/entry</code>.</li>
+        <li><strong>5 Room Backgrounds</strong>: records in <code>media_assets</code> with <code>type = room_bg</code>, media under <code>backend/php_api/public/uploads/appchat_seed_assets/room_bgs</code>.</li>
+        <li><strong>3 VIP Levels</strong>: records in <code>vip_packages</code> with related <code>vip_privileges</code>, media under <code>backend/php_api/public/uploads/appchat_seed_assets/vip</code>.</li>
+        <li><strong>3 Rocket Levels</strong>: records in <code>rocket_levels</code>, media under <code>backend/php_api/public/uploads/appchat_seed_assets/rockets</code>.</li>
+        <li><strong>20 Gifter Levels</strong>: records in <code>levels</code> with <code>type = gifter</code>, media under <code>backend/php_api/public/uploads/appchat_seed_assets/levels/gifter</code>.</li>
+        <li><strong>20 Anchor Levels</strong>: records in <code>levels</code> with <code>type = anchor</code>, media under <code>backend/php_api/public/uploads/appchat_seed_assets/levels/anchor</code>.</li>
+        <li><strong>20 Charge Levels</strong>: records in <code>levels</code> with <code>type = charge</code>, media under <code>backend/php_api/public/uploads/appchat_seed_assets/levels/charge</code>.</li>
+      </ul>
+      <p>Additional ready-made emojis, frames, entrance effects, room backgrounds, VIP content, Rocket content, level assets, and other compatible visual content can be purchased separately by contacting the seller. Buyers can also add compatible content through the existing database/admin structure.</p>
+      <p>The exact copied file list is documented in <code>../license_information/included-seed-assets.txt</code>.</p>
+    </section>
+
+    <section>
+      <h2>Package Structure</h2>
+      <pre><code>Main_File/
+  flutter_app/
+  backend/
+    php_api/
+    node_server/
+  database/
+    appchat_clean_install.sql
+  documentation/
+  changelog/
+  license_information/
+LivePreview/
+Preview_Screenshots/
+Inline_Preview/
+Thumbnail/
+Reviewer_Information/
+Submission_Metadata/
+Final_Zip/</code></pre>
+      <p><code>Final_Zip</code> is intentionally left empty in this prepared package because the seller requested manual ZIP creation.</p>
+    </section>
+
+    <section>
+      <h2>Demo Information</h2>
+      <h3>Mobile Demo</h3>
+      <p>Android demo APK URL: <a href="https://yoursoft.pro/appchat/download-apk.php">https://yoursoft.pro/appchat/download-apk.php</a>.</p>
+      <p>Mobile testing method: use <strong>Sign in with Google</strong>. No public mobile email/password demo account is provided.</p>
+      <h3>Admin Dashboard Demo</h3>
+      <ul>
+        <li>URL: <a href="https://yoursoft.pro/appchat/public/admin/">https://yoursoft.pro/appchat/public/admin/</a></li>
+      </ul>
+      <p>Admin credentials are not published. Use the private initial credentials supplied with your project copy and rotate them before deployment.</p>
+    </section>
+
+    <section>
+      <h2>Server Requirements</h2>
+      <ul>
+        <li>PHP 8.0 or newer with PDO MySQL, mbstring, json, openssl, curl, fileinfo, gd or imagick, and session support.</li>
+        <li>Composer 2.x.</li>
+        <li>MySQL 8+ or MariaDB 10.6+ using utf8mb4.</li>
+        <li>A maintained Node.js LTS release and npm. This production guide requires Node 22+ for explicit --env-file loading.</li>
+        <li>Redis 6+.</li>
+        <li>HTTPS domain for the PHP API and WSS reverse proxy for Socket.IO.</li>
+        <li>PM2 or an equivalent process manager for the Node.js server.</li>
+      </ul>
+      <p>Shared hosting is suitable only when it supports PHP 8+, Composer, MySQL, Redis access, writable uploads, SSL, and a separately hosted Node.js Socket.IO server. For most production deployments, a VPS is recommended.</p>
+    </section>
+
+    <section>
+      <h2>Full Installation Order</h2>
+      <ol>
+        <li>Create the domain and subdomain structure for API/admin and Socket.IO.</li>
+        <li>Install SSL certificates.</li>
+        <li>Create an empty MySQL database.</li>
+        <li>Import <code>Main_File/database/appchat_clean_install.sql</code>.</li>
+        <li>Upload <code>Main_File/backend/php_api</code>.</li>
+        <li>Configure PHP <code>.env</code> from <code>.env.example</code>.</li>
+        <li>Set upload/storage permissions.</li>
+        <li>Run Composer installation.</li>
+        <li>Configure Firebase server credentials.</li>
+        <li>Configure Google Play server verification credentials.</li>
+        <li>Configure Redis.</li>
+        <li>Upload <code>Main_File/backend/node_server</code>.</li>
+        <li>Configure Node <code>.env</code> and run the server with PM2.</li>
+        <li>Configure Nginx/Apache and Socket.IO reverse proxy.</li>
+        <li>Configure Flutter API, media, and socket URLs.</li>
+        <li>Add Firebase Android/iOS client files.</li>
+        <li>Configure Agora credentials.</li>
+        <li>Configure Google Play products and tester accounts.</li>
+        <li>Change AppChat branding, app icon, splash screen, package name, and signing files.</li>
+        <li>Build and test Android, then follow the iOS release guide on a Mac for the iPhone build, signing and submission.</li>
+      </ol>
+    </section>
+
+    <section>
+      <h2>Database Installation</h2>
+      <ol>
+        <li>Create a new empty database, for example <code>appchat_db</code>. The database name can be changed if your <code>.env</code> uses the same name.</li>
+        <li>Import the SQL file with phpMyAdmin, Adminer, or MySQL CLI.</li>
+        <li>Confirm that tables, seed settings, base assets, VIP levels, Rocket levels, non-redeemable wallet defaults, and the admin account were imported.</li>
+      </ol>
+      <pre><code>mysql -u appchat_user -p appchat_db &lt; database/appchat_clean_install.sql</code></pre>
+      <p>Do not run migrations. The package is designed around the single SQL installer.</p>
+    </section>
+
+    <section>
+      <h2>PHP Installation</h2>
+      <ol>
+        <li>Upload <code>backend/php_api</code> to your server.</li>
+        <li>Set the web server document root to <code>backend/php_api/public</code>.</li>
+        <li>Copy <code>.env.example</code> to <code>.env</code> and fill required values.</li>
+        <li>Run <code>composer install --no-dev --optimize-autoloader</code>.</li>
+        <li>Make <code>public/uploads</code> writable when using local upload storage.</li>
+        <li>Set <code>APP_DEBUG=false</code> for production.</li>
+        <li>Test an API endpoint using your configured <code>API_KEY</code>.</li>
+      </ol>
+      <pre><code>curl -X POST -H "API-KEY: CHANGE_ME_APPCHAT_API_KEY" -H "Content-Type: application/json" -d '{}' https://your-domain.com/api/helper/config</code></pre>
+      <p>Follow the complete <a href="backend-deployment.html#nginx">Nginx/PHP-FPM configuration</a> for HTTPS, API routing, admin, signed uploads and WSS proxying. Keep public/ as the web root.</p>
+    </section>
+
+    <section>
+      <h2>Node.js Installation</h2>
+      <p>Follow <a href="backend-deployment.html#process-management">PM2 and Node production setup</a>. Configure the separate Node .env and start s1.js with the documented --env-file argument: the supplied server does not automatically read .env.</p>
+      <p>The production guide covers dependencies, Redis/API values, HTTPS/WSS proxying, firewall restrictions, automatic reboot recovery and logs.</p>
+    </section>
+
+    <section>
+      <h2>Redis Installation</h2>
+      <p>Redis is required for token lookup, online users, room online counts, room membership state, user cache, force logout events, and pub/sub between PHP and Node.js.</p>
+      <pre><code>redis-cli -h 127.0.0.1 -p 6379 ping</code></pre>
+      <p>Keep Redis private, use a strong password on production servers, choose a safe database index, and restart the PHP/Node services after changing credentials. If Redis is unavailable, socket authentication, presence, room state updates, and live events can fail.</p>
+    </section>
+
+    <section>
+      <h2>Environment Files</h2>
+      <p>PHP variables are documented in <code>backend/php_api/.env.example</code>. Node variables are documented in <code>backend/node_server/.env.example</code>. Do not upload real <code>.env</code> files to CodeCanyon, Git, or public web directories.</p>
+      <p>Key groups include application URL, database, Redis, API security, Socket.IO, Agora, Firebase, Google Play, Bunny storage, non-redeemable wallet rules, business rules, and logging.</p>
+    </section>
+
+    <section>
+      <h2>Domain and SSL Configuration</h2>
+      <p>Use HTTPS for the PHP API and WSS for Socket.IO. Configure all real domains in:</p>
+      <ul>
+        <li>PHP <code>APP_URL</code> and media/storage settings.</li>
+        <li>Flutter <code>lib/config/appchat_config.dart</code> or <code>--dart-define</code> values.</li>
+        <li>Node <code>PUBLIC_SOCKET_URL</code>, host/port, and allowed origins.</li>
+        <li>Android deep-link host in <code>android/app/src/main/AndroidManifest.xml</code> if enabled.</li>
+        <li>Firebase authorized domains and Google OAuth settings.</li>
+        <li>Any stored URLs in SQL/admin settings.</li>
+      </ul>
+    </section>
+
+    <section>
+      <h2>Flutter Configuration</h2>
+      <p><a href="configuration.html">Read the configuration key table</a> for types, defaults, required values and backend overrides. SocketManager in this package constructs an HTTP URL; configure HTTPS URL construction for a TLS-only socket deployment as described in the reference.</p>
+      <p>Primary configuration is in <code>flutter_app/lib/config/appchat_config.dart</code>. You can override many values at build time:</p>
+      <pre><code>flutter build appbundle --release \
+  --dart-define=APPCHAT_API_BASE_URL=https://your-domain.com/ \
+  --dart-define=APPCHAT_API_KEY=CHANGE_ME_APPCHAT_API_KEY \
+  --dart-define=APPCHAT_SOCKET_HOST=socket.your-domain.com \
+  --dart-define=APPCHAT_SOCKET_PORT=443 \
+  --dart-define=APPCHAT_SHARE_BASE_URL=https://your-domain.com/share</code></pre>
+      <p>Also configure the Android application ID in <code>android/app/build.gradle.kts</code>, app display name in AndroidManifest.xml, Firebase files, Google Sign-In fingerprints, package name, privacy policy URL, terms URL, support URL, app icon, splash screen, theme colors, and release signing.</p>
+      <h3>Local WebView Plugin Fork</h3>
+      <p>The current buyer package uses the hosted plugin with no local override. Its lockfile resolves <code>webview_flutter_android 4.12.0</code>. See <a href="webview-maintenance.html">WebView maintenance</a> for the historical bridge, the earlier fork's purpose and upgrade checks. Do not copy the development fork back into the buyer package.</p>
+    </section>
+
+    <section>
+      <h2>Firebase Setup</h2>
+      <h3>Flutter Android Client File</h3>
+      <p><code>google-services.json</code> is the Firebase Android client configuration file. It belongs only in the Flutter app and is different from backend private service account files.</p>
+      <ol>
+        <li>Create a Firebase project.</li>
+        <li>Add an Android app using the final AppChat package name.</li>
+        <li>Add SHA-1 and SHA-256 fingerprints for Google Sign-In.</li>
+        <li>Download <code>google-services.json</code>.</li>
+        <li>Place it at <code>Main_File/flutter_app/android/app/google-services.json</code>.</li>
+        <li>Enable Firebase Authentication with the Google provider and enable Firebase Cloud Messaging.</li>
+        <li>If <code>firebase_options.dart</code> is used, regenerate it with FlutterFire CLI after adding the buyer project.</li>
+        <li>Run the app and confirm Firebase initializes without errors.</li>
+      </ol>
+      <h3>iOS Client File</h3>
+      <ol>
+        <li>Add an iOS app in Firebase using the selected bundle identifier.</li>
+        <li>Download <code>GoogleService-Info.plist</code>.</li>
+        <li>Add it to the Xcode Runner target.</li>
+        <li>Enable Push Notifications and Background Modes where required.</li>
+        <li>Configure APNs and confirm the bundle identifier matches.</li>
+      </ol>
+      <p>Do not include real Firebase client files in the public package.</p>
+    </section>
+
+    <section>
+      <h2>Push Notification Setup</h2>
+      <p>The PHP backend sends Firebase Cloud Messaging HTTP v1 push notifications through <code>backend/php_api/core/FirebasePush.php</code>. The sender is called from <code>AppChatController::sendFirebasePushToUser</code>.</p>
+      <p><strong>Backend credential file:</strong> Firebase Admin SDK service account JSON from the buyer's own Firebase project. This is a private backend key and is not the Flutter <code>google-services.json</code> file.</p>
+      <table>
+        <tr><th>Item</th><th>Value</th></tr>
+        <tr><td>Console page</td><td>Firebase Console, Project settings, Service accounts, Firebase Admin SDK.</td></tr>
+        <tr><td>Service account required</td><td>The Firebase Admin SDK service account for the buyer Firebase project.</td></tr>
+        <tr><td>Download action</td><td>Click <strong>Generate new private key</strong>, then confirm the key generation.</td></tr>
+        <tr><td>Downloaded file format</td><td>JSON private key file. Firebase usually downloads a project-specific filename.</td></tr>
+        <tr><td>Expected final filename</td><td><code>firebase-service-account.json</code></td></tr>
+        <tr><td>Rename required?</td><td>Yes, rename the downloaded JSON to <code>firebase-service-account.json</code> when using the default AppChat backend path.</td></tr>
+        <tr><td>Default backend destination</td><td><code>Main_File/backend/php_api/secure/firebase-service-account.json</code></td></tr>
+        <tr><td>Environment key</td><td><code>FIREBASE_SERVICE_ACCOUNT_JSON</code></td></tr>
+        <tr><td>Optional database setting</td><td><code>app_settings.firebase_service_account_json</code>; leave blank to use <code>.env</code>.</td></tr>
+        <tr><td>Project ID key</td><td><code>FIREBASE_PROJECT_ID</code> or <code>app_settings.firebase_project_id</code>. If omitted, the sender can read <code>project_id</code> from the JSON file.</td></tr>
+        <tr><td>Required API/service</td><td>Firebase Cloud Messaging API (HTTP v1) must be enabled for the Firebase/Google Cloud project. The backend requests the OAuth scope <code>https://www.googleapis.com/auth/firebase.messaging</code>.</td></tr>
+      </table>
+      <ol>
+        <li>Create or select the buyer-owned Firebase project used by AppChat.</li>
+        <li>Open Firebase Console, Project settings, Service accounts, Firebase Admin SDK.</li>
+        <li>Generate the private key for that Firebase Admin SDK service account.</li>
+        <li>Rename the downloaded JSON file to <code>firebase-service-account.json</code> unless using a custom absolute path.</li>
+        <li>Upload it to <code>backend/php_api/secure/firebase-service-account.json</code> on the buyer server, or set an absolute path in <code>FIREBASE_SERVICE_ACCOUNT_JSON</code>.</li>
+        <li>Set <code>FIREBASE_PROJECT_ID</code> in <code>.env</code> unless relying on the JSON <code>project_id</code>.</li>
+        <li>Confirm Firebase Cloud Messaging API / FCM HTTP v1 is enabled for the project.</li>
+        <li>Keep the file outside public web access where possible; the included <code>secure</code> folder is outside <code>public</code>.</li>
+        <li>Restrict file permissions so only the PHP process can read it.</li>
+        <li>Never commit it and never include it in CodeCanyon preview or buyer ZIP files.</li>
+        <li>Restart PHP workers or reload PHP-FPM/Apache if environment values are cached.</li>
+      </ol>
+      <pre><code>FIREBASE_PROJECT_ID=your-firebase-project-id
+FIREBASE_SERVICE_ACCOUNT_JSON=/var/www/appchat/backend/php_api/secure/firebase-service-account.json</code></pre>
+    </section>
+
+    <section>
+      <h2>Service Account Files</h2>
+      <table>
+        <tr><th>File</th><th>Purpose</th><th>Destination</th><th>Private?</th></tr>
+        <tr><td><code>google-services.json</code></td><td>Flutter Android Firebase client configuration.</td><td><code>Main_File/flutter_app/android/app/google-services.json</code></td><td>No private server key, but buyer-specific.</td></tr>
+        <tr><td><code>firebase-service-account.json</code></td><td>Backend FCM push notification sender.</td><td><code>Main_File/backend/php_api/secure/firebase-service-account.json</code></td><td>Yes. Never distribute a real file.</td></tr>
+        <tr><td><code>google-play-service-account.json</code></td><td>Backend Google Play purchase verification.</td><td><code>Main_File/backend/php_api/secure/google-play-service-account.json</code></td><td>Yes. Never distribute a real file.</td></tr>
+      </table>
+      <p>The Firebase Admin service account and Google Play service account are separate Google Cloud credentials. They may come from the same Google Cloud project only if the buyer intentionally configures that, but they are used for different APIs and should be treated as separate private backend credentials.</p>
+    </section>
+
+    <section>
+      <h2>Agora Configuration</h2>
+      <p>Create an Agora project and configure these PHP variables: <code>AGORA_APP_ID</code>, <code>AGORA_APP_CERTIFICATE</code>, and <code>AGORA_TOKEN_TTL</code>. Flutter receives Agora configuration from backend config and room/token endpoints. Voice rooms will not work without valid Agora credentials.</p>
+    </section>
+
+    <section>
+      <h2>Google Play In-App Purchase Setup</h2>
+      <p>Flutter uses the <code>in_app_purchase</code> package and loads product IDs from backend recharge packages. PHP verifies consumable Android purchases in <code>PaymentAppController::pay</code> through the Google Play Developer API and <code>google/auth</code>.</p>
+      <p><strong>Backend credential file:</strong> Google Play / Google Cloud service account JSON with Android Publisher API access. This is not the Flutter <code>google-services.json</code> file and is not the Firebase Admin push file.</p>
+      <table>
+        <tr><th>Item</th><th>Value</th></tr>
+        <tr><td>Google Cloud page</td><td>Google Cloud Console, IAM &amp; Admin, Service Accounts.</td></tr>
+        <tr><td>Google Play page</td><td>Google Play Console, Users and permissions. Invite the service account email and grant app access.</td></tr>
+        <tr><td>Service account required</td><td>A dedicated Google Cloud service account for AppChat purchase verification.</td></tr>
+        <tr><td>Downloaded file format</td><td>JSON private key file. Google Cloud downloads a service-account-specific filename.</td></tr>
+        <tr><td>Expected final filename</td><td><code>google-play-service-account.json</code></td></tr>
+        <tr><td>Rename required?</td><td>Yes, rename the downloaded JSON to <code>google-play-service-account.json</code> when using the default AppChat backend path.</td></tr>
+        <tr><td>Default backend destination</td><td><code>Main_File/backend/php_api/secure/google-play-service-account.json</code></td></tr>
+        <tr><td>Environment key</td><td><code>GOOGLE_PLAY_SERVICE_ACCOUNT_JSON</code></td></tr>
+        <tr><td>Optional database setting</td><td><code>app_settings.google_play_service_account_json</code>; leave blank to use <code>.env</code>.</td></tr>
+        <tr><td>Package name key</td><td><code>GOOGLE_PLAY_PACKAGE_NAME</code> or <code>app_settings.google_play_package_name</code>.</td></tr>
+        <tr><td>Required API/service</td><td>Google Play Developer API must be enabled in the selected Google Cloud project.</td></tr>
+        <tr><td>Required API scope used by code</td><td><code>https://www.googleapis.com/auth/androidpublisher</code></td></tr>
+        <tr><td>Play Console permissions</td><td>For Play Billing API calls, grant <strong>View financial data, orders, and cancellation survey responses</strong> and <strong>Manage orders and subscriptions</strong> for the AppChat app.</td></tr>
+      </table>
+      <ol>
+        <li>Create or select a buyer-owned Google Cloud project for server-to-server Google Play Developer API access.</li>
+        <li>Enable the Google Play Developer API in that Google Cloud project.</li>
+        <li>Create a dedicated service account for AppChat purchase verification.</li>
+        <li>Generate a JSON private key for the service account.</li>
+        <li>Rename the downloaded JSON file to <code>google-play-service-account.json</code> unless using a custom absolute path.</li>
+        <li>Open Google Play Console, Users and permissions, and invite the service account email address.</li>
+        <li>Grant app access for the correct package and the Play Billing permissions listed above. Avoid unnecessary owner/admin access.</li>
+        <li>Upload it to <code>backend/php_api/secure/google-play-service-account.json</code> on the buyer server, or set an absolute path in <code>GOOGLE_PLAY_SERVICE_ACCOUNT_JSON</code>.</li>
+        <li>Set <code>GOOGLE_PLAY_PACKAGE_NAME</code> to the exact Android application ID used for the Play Console app.</li>
+        <li>Configure exact in-app product IDs in the AppChat recharge package records and activate them in Play Console.</li>
+        <li>Configure license testers, upload an internal testing build, and test purchase verification with a licensed tester.</li>
+      </ol>
+      <pre><code>GOOGLE_PLAY_SERVICE_ACCOUNT_JSON=/var/www/appchat/backend/php_api/secure/google-play-service-account.json
+GOOGLE_PLAY_PACKAGE_NAME=com.appchat.live</code></pre>
+      <p>The inspected PHP verification flow rejects duplicate successful token hashes and duplicate successful order IDs. It handles missing libraries, missing service account files, missing package configuration, invalid Google responses, pending/unsuccessful purchase states, and duplicate purchase attempts. Subscriptions are not implemented in the inspected backend.</p>
+    </section>
+
+    <section>
+      <h2>Apple In-App Purchase Setup</h2>
+      <p>Flutter sends the App Store receipt data to <code>PaymentAppController::pay</code> with provider <code>ios</code>. The PHP backend verifies the receipt with Apple's server before crediting coins or diamonds, checks that the receipt contains the selected iOS product ID, rejects cancelled transactions, and prevents duplicate crediting by transaction ID.</p>
+      <table>
+        <tr><th>Item</th><th>Value</th></tr>
+        <tr><td>Backend verifier</td><td><code>PaymentAppController::verifyApplePurchase</code></td></tr>
+        <tr><td>Production endpoint</td><td><code>https://buy.itunes.apple.com/verifyReceipt</code></td></tr>
+        <tr><td>Sandbox retry endpoint</td><td><code>https://sandbox.itunes.apple.com/verifyReceipt</code></td></tr>
+        <tr><td>Environment key</td><td><code>APPLE_SHARED_SECRET</code>, optional for consumables and required when Apple shared-secret protected receipt cases apply.</td></tr>
+        <tr><td>Product mapping</td><td>Set <code>ios_product_id</code> in each <code>recharge_packages</code> row and create the same consumable product ID in App Store Connect.</td></tr>
+      </table>
+      <ol>
+        <li>Create the App Store Connect app with bundle identifier <code>com.appchat.live</code>, or your replacement identifier if you rebrand.</li>
+        <li>Create consumable in-app purchases matching the backend <code>ios_product_id</code> values.</li>
+        <li>Configure sandbox tester accounts and test each product on a real iOS device or supported StoreKit test flow.</li>
+        <li>If you use an app-specific shared secret, set <code>APPLE_SHARED_SECRET</code> in <code>backend/php_api/.env</code>.</li>
+        <li>Confirm successful iOS purchases create <code>payment_logs</code> rows with provider <code>ios</code> and credited wallet transactions with type <code>apple_recharge</code>.</li>
+      </ol>
+    </section>
+
+    <section>
+      <h2>Cron Jobs and Queue Workers</h2>
+      <p>No PHP cron or durable job queue is included. VIP expiration is checked on reads, levels update during requests/transactions, and rankings are queried over UTC date windows. Node/Redis must run continuously.</p>
+      <p><a href="operations.html#background">Read the task inventory, PM2 setup and manual recovery steps.</a> Do not run public/index.php as a scheduled worker.</p>
+    </section>
+
+    <section>
+      <h2>Media and File Storage</h2>
+      <p>Local uploads use <code>backend/php_api/public/uploads</code>. Optional Bunny.net storage/CDN configuration is supported through <code>BUNNY_STORAGE_ZONE</code>, <code>BUNNY_STORAGE_REGION</code>, <code>BUNNY_STORAGE_API_KEY</code>, and <code>BUNNY_CDN_URL</code>. Use HTTPS media URLs and avoid serving private credential files from public directories.</p>
+    </section>
+
+    <section>
+      <h2>Monetization and Compliance Model</h2>
+      <p>The marketplace build uses in-app purchases only to credit non-redeemable app balances such as coins and diamonds. Gifts, wallet credits, VIP access, store items, and room rewards are digital app features only.</p>
+      <p>The current delivered source still contains legacy withdrawal/account handlers. Their presence must not be described as technically disabled. They are identified separately in the API reference and are not a recharge integration or an included external payout service.</p>
+    </section>
+
+    <section>
+      <h2>Asset Customization</h2>
+      <h3>Emojis</h3>
+      <p>Use the <code>emojis</code> table and assets under the public uploads/seed asset folder. API response is provided through <code>LiveAppController::emojiList</code>. Use small optimized PNG/GIF/WebP files and unique filenames.</p>
+      <h3>Frames</h3>
+      <p>Frames are store items with type <code>0</code>. Upload transparent PNG/WebP frame artwork, add database/admin records, set price/duration/status, and test the profile/store display.</p>
+      <h3>Entry Animations</h3>
+      <p>Entry animations are store items with type <code>2</code>. Use optimized animation files supported by the current app, keep filenames unique, and test room entry display after purchase/activation.</p>
+      <h3>VIP Levels</h3>
+      <p>Configure VIP packages and privileges in <code>vip_packages</code> and <code>vip_privileges</code>. Test profile badges, store privileges, room display, and expiration behavior.</p>
+      <h3>Rocket Levels</h3>
+      <p>Configure Rocket levels and optional rewards in <code>rocket_levels</code> and <code>rocket_rewards</code>. Test ranking/progression screens and any related reward display.</p>
+      <p>Clear app/cache data after asset changes if old images remain visible. Restart Node.js only when socket behavior changes.</p>
+    </section>
+
+    <section>
+      <h2>App and Admin Screenshots</h2>
+      <p><a href="visual-walkthroughs.html">Open the operational walkthroughs and actual admin captures.</a> The legacy mobile compositions below are promotional illustrations; they do not substitute for current device screenshots of completed purchase or gift flows.</p>
+      <p>These older promotional images provide a product overview. Use the operational guide above for actual admin captures and the current mobile capture checklist.</p>
+      <div class="screenshot-grid">
+        <figure><img src="assets/screenshots/01-profile.jpg" alt="AppChat profile screen"><figcaption>Main mobile profile screen with levels, balances, and user actions.</figcaption></figure>
+        <figure><img src="assets/screenshots/02-rooms.jpg" alt="AppChat room browsing"><figcaption>Mobile room browsing, categories, and featured room cards.</figcaption></figure>
+        <figure><img src="assets/screenshots/03-discover.jpg" alt="AppChat discovery screen"><figcaption>Discovery screen for rooms and users.</figcaption></figure>
+        <figure><img src="assets/screenshots/04-wallet.jpg" alt="AppChat wallet screen"><figcaption>Wallet balances for non-redeemable coins and diamonds.</figcaption></figure>
+        <figure><img src="assets/screenshots/05-login.jpg" alt="AppChat login screen"><figcaption>Mobile login and Google Sign-In access.</figcaption></figure>
+        <figure><img src="assets/screenshots/06-live-room.jpg" alt="AppChat live room"><figcaption>Live voice room with seats, chat, gifts, and room controls.</figcaption></figure>
+        <figure><img src="assets/screenshots/07-admin-overview.jpg" alt="AppChat admin dashboard overview"><figcaption>Admin dashboard overview and key management sections.</figcaption></figure>
+      </div>
+    </section>
+
+    <section>
+      <h2>Admin Dashboard Walkthrough</h2>
+      <p><a href="admin-permissions.html">Follow the Community Moderator example</a> to create a role, select permissions, assign it and verify denied sections.</p>
+      <p>The admin dashboard is intended for daily content and operations management.</p>
+      <ul>
+        <li><strong>Users:</strong> review user accounts, status, wallet-related fields, and profile information.</li>
+        <li><strong>Rooms:</strong> inspect and manage room records, categories, active content, and room reports where available.</li>
+        <li><strong>Reports:</strong> review user or content reports and update their status.</li>
+        <li><strong>Gifts and store items:</strong> manage gift records, frames, entry animations, and pricing/duration settings.</li>
+        <li><strong>VIP and levels:</strong> manage VIP packages, VIP privileges, user VIP records, normal levels, and Rocket levels.</li>
+        <li><strong>Agencies:</strong> review agencies and agency members where this workflow is enabled.</li>
+        <li><strong>Posts and comments:</strong> moderate social content if the app feature is enabled.</li>
+        <li><strong>Roles, permissions, and audit logs:</strong> manage admin access and review administrative activity.</li>
+      </ul>
+    </section>
+
+    <section>
+      <h2>App Customization</h2>
+      <p>Follow the dedicated <a href="customization.html">step-by-step customization guide</a>:</p>
+      <ol>
+        <li><a href="customization.html#app-name">App name on Android, iOS and Flutter</a></li>
+        <li><a href="customization.html#bundle-id">Android application ID and iOS bundle identifier</a></li>
+        <li><a href="customization.html#colors">Colors and light/dark themes</a></li>
+        <li><a href="customization.html#logo">In-app logo</a></li>
+        <li><a href="customization.html#icon">Android and iOS launcher icons</a></li>
+        <li><a href="customization.html#splash">Native and Flutter splash screens, including Android 12+</a></li>
+      </ol>
+    </section>
+
+    <section>
+      <h2>Android Release Build</h2>
+      <ol>
+        <li>Configure Firebase Android file and Google Sign-In fingerprints.</li>
+        <li>Configure release keystore using <code>android/key.properties.example</code> as a template.</li>
+        <li>Use your production API URL, API key, socket host, and socket port.</li>
+        <li>Build the app bundle.</li>
+      </ol>
+      <pre><code>flutter clean
+flutter pub get
+flutter build appbundle --release --dart-define=APPCHAT_API_BASE_URL=https://your-domain.com/ --dart-define=APPCHAT_API_KEY=CHANGE_ME_APPCHAT_API_KEY</code></pre>
+    </section>
+
+    <section>
+      <h2>Testing Checklist</h2>
+      <p>Complete the <a href="gamepix.html#gamepix-test">GamePix device checklist</a> and <a href="backend-deployment.html#deployment-verification">production verification</a> before distribution.</p>
+      <p>Before production, test Google Sign-In, registration, profile editing, rooms, microphones, Socket.IO, Redis, chat, gifts, wallet/recharge, intended legacy-route restrictions, emojis, store items, VIP expiration, Rocket levels, push delivery, platform purchase verification, uploads, reports, admin access denial and logout. Follow the separate iOS guide on a Mac and physical iPhone.</p>
+    </section>
+
+    <section>
+      <h2>Security Checklist</h2>
+      <ul>
+        <li>Set <code>APP_DEBUG=false</code>.</li>
+        <li>Change the demo admin password.</li>
+        <li>Use strong database, Redis, API, JWT/session, and admin passwords.</li>
+        <li>Keep service account JSON files and keystores outside public web folders.</li>
+        <li>Protect uploads from unsafe extensions and direct script execution.</li>
+        <li>Use HTTPS/WSS only.</li>
+        <li>Restrict admin dashboard access where possible.</li>
+        <li>Review payment callback and Google Play purchase verification logs.</li>
+        <li>Back up database and uploads before production changes.</li>
+      </ul>
+    </section>
+
+    <section>
+      <h2>Third-Party Services and Costs</h2>
+      <p><strong>Buyers are responsible for all costs incurred from their own use of third-party services, including Agora, Firebase and hosting. These costs are not included in the AppChat purchase price.</strong> See <a href="third-party-services.html">the account and cost guide</a>.</p>
+      <table>
+        <tr><th>Service</th><th>Why Used</th><th>Required</th><th>Configured In</th></tr>
+        <tr><td>Agora</td><td>Live room audio and RTC token flow.</td><td>Required for voice.</td><td>PHP environment/settings.</td></tr>
+        <tr><td>Firebase</td><td>Google Sign-In, client config, push notifications.</td><td>Required for sign-in/push.</td><td>Flutter files and PHP environment.</td></tr>
+        <tr><td>Google Play</td><td>Android in-app products and purchase verification.</td><td>Required for IAP.</td><td>Flutter/backend product IDs and PHP environment.</td></tr>
+        <tr><td>GamePix</td><td>Online catalogue and hosted games.</td><td>Required for games.</td><td>Flutter publisher SID and PHP category/block configuration; <a href="gamepix.html">setup</a>.</td></tr>
+        <tr><td>Redis</td><td>Presence, cache, auth token lookup, room state, pub/sub.</td><td>Required.</td><td>PHP and Node environment.</td></tr>
+        <tr><td>Bunny.net or CDN</td><td>Optional media storage/CDN.</td><td>Optional.</td><td>PHP environment.</td></tr>
+        <tr><td>Hosting/domain/SSL</td><td>Production API, admin dashboard, and WSS.</td><td>Required.</td><td>Server DNS and web server.</td></tr>
+      </table>
+      <p><strong>Buyer cost responsibility:</strong> Third-party services such as Agora, Firebase, GamePix (where applicable), Bunny.net, Google Play, Apple App Store, hosting, domains, SSL, Redis hosting, and any external payment/storage providers may have free tiers, paid plans, overage charges, review fees, or account fees. These costs are the buyer's responsibility and are not included in the CodeCanyon purchase.</p>
+      <p><strong>No included payout service:</strong> AppChat does not include real-money cash-out, payout processing, stored-value redemption, or a money-transfer service in the marketplace build.</p>
+    </section>
+
+    <section>
+      <h2>Troubleshooting</h2>
+      <p><a href="operations.html#diagnosis">Open the troubleshooting guide</a>. Each scenario includes an example error/log or symptom, ordered diagnosis and a concrete recovery check: API routing/tokens, database, Redis/WSS, room entry, Agora, purchases, uploads, permissions, stale state and iOS signing.</p>
+    </section>
+
+    <section id="ios-release"><h2>iOS Release Build</h2><p><a href="ios-release.html">Read the full iOS build and App Store guide</a>: Mac preparation, Runner target/bundle identifier, Firebase/privacy keys, certificates/provisioning, IPA, TestFlight and App Store Connect.</p><p>The shipped iOS configuration needs buyer-specific setup. This documentation update does not imply a tested iOS binary or App Store acceptance.</p></section>
+
+    <section>
+      <h2>FAQ</h2>
+      <p><strong>Are migrations required?</strong> No. Import the single SQL file.</p>
+      <p><strong>Are third-party credentials included?</strong> No. Buyers must provide their own Firebase, Agora, Google Play, hosting, domain, SSL, Redis, payment, and storage credentials.</p>
+      <p><strong>Is an external payout service included?</strong> No. Legacy withdrawal/account handlers remain in the source and are documented in the API reference; their presence does not provide an external payout integration.</p>
+      <p><strong>Can I add more digital assets?</strong> Yes. Add rows/assets through the admin workflow or database tables documented above, then test the app display.</p>
+    </section>
+
+    <section>
+      <h2>Changelog and Support</h2>
+      <p>Initial release notes are available at <a href="../changelog/changelog.html">changelog</a>. Support covers installation guidance and verified package issues. Custom deployment, third-party account setup, branding, extra asset packs, new features, and server administration may require paid customization.</p>
+    </section>
+  </main>
+  <script src="assets/documentation.js"></script>
+</body>
+</html>

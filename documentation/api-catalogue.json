@@ -1,0 +1,1192 @@
+[
+  {
+    "route": "auth/index",
+    "purpose": "Google account sign-in/registration",
+    "fields": "provider:string! = google; googleid:string or email:string! (at least one); name:string?=''; auth_token:string?=''; device_id:string?=''; platform:string?=''",
+    "sample": {
+      "token": "SESSION_TOKEN",
+      "web_token": "WEB_TOKEN",
+      "appPrefix": "appchat",
+      "socket_ip": "socket.example.com",
+      "socket_port": 443,
+      "coins": 0,
+      "diamond": 0,
+      "user": {
+        "uid": 42,
+        "name": "Demo"
+      }
+    }
+  },
+  {
+    "route": "auth/loginById",
+    "purpose": "Sign in with user ID or username and password",
+    "fields": "id:string!; password:string!; device_id:string?=''; platform:string?=''",
+    "sample": {
+      "token": "SESSION_TOKEN",
+      "web_token": "WEB_TOKEN",
+      "appPrefix": "appchat",
+      "socket_ip": "socket.example.com",
+      "socket_port": 443,
+      "coins": 0,
+      "diamond": 0,
+      "user": {
+        "uid": 42,
+        "name": "Demo"
+      }
+    }
+  },
+  {
+    "route": "auth/tokenLogin",
+    "purpose": "Refresh the authenticated session and Redis token mapping",
+    "fields": "device_id:string? (must match login device when supplied)",
+    "sample": {
+      "token": "SESSION_TOKEN",
+      "web_token": "WEB_TOKEN",
+      "appPrefix": "appchat",
+      "socket_ip": "socket.example.com",
+      "socket_port": 443,
+      "coins": 0,
+      "diamond": 0,
+      "user": {
+        "uid": 42
+      }
+    }
+  },
+  {
+    "route": "auth/update",
+    "purpose": "Update the current profile and optionally password",
+    "fields": "name,avatar,bg,country,comment,birthday,username,profile_frame,entry,theme:string? (omitted fields unchanged; birthday YYYY-MM-DD); type:int?; new_password:string? (alias password, minimum 6 characters); old_password:string? (alias current_password, verified when supplied); confirm_password:string? (alias password_confirmation, must match when supplied)",
+    "sample": {
+      "user": {
+        "uid": 42,
+        "name": "Demo"
+      },
+      "coins": 1000,
+      "diamond": 0
+    }
+  },
+  {
+    "route": "auth/updateFcmToken",
+    "purpose": "Set or clear push notification token",
+    "fields": "fcm_token:string?='' (alias fcmToken)",
+    "sample": {
+      "updated": true
+    }
+  },
+  {
+    "route": "auth/logout",
+    "purpose": "Revoke current mobile token",
+    "fields": "No endpoint-specific fields",
+    "sample": {
+      "logout": true
+    }
+  },
+  {
+    "route": "auth/deleteAccount",
+    "purpose": "Soft-delete current account and revoke tokens",
+    "fields": "No endpoint-specific fields",
+    "sample": {
+      "deleted": true
+    }
+  },
+  {
+    "route": "auth/changlanguage",
+    "purpose": "Save language; spelling retained for compatibility",
+    "fields": "language:string?=en (alias lang)",
+    "sample": {
+      "updated": true
+    }
+  },
+  {
+    "route": "helper/index",
+    "purpose": "Alias of helper/config",
+    "fields": "No endpoint-specific fields",
+    "sample": {
+      "agora": "AGORA_APP_ID",
+      "agora_token_ttl": 3600,
+      "socket_ip": "socket.example.com",
+      "socket_port": 443,
+      "business": {}
+    }
+  },
+  {
+    "route": "helper/config",
+    "purpose": "Fetch public client configuration",
+    "fields": "No endpoint-specific fields",
+    "sample": {
+      "agora": "AGORA_APP_ID",
+      "agora_token_ttl": 3600,
+      "socket_ip": "socket.example.com",
+      "socket_port": 443,
+      "business": {}
+    }
+  },
+  {
+    "route": "helper/getBanners",
+    "purpose": "Read active banners",
+    "fields": "No endpoint-specific fields",
+    "sample": {
+      "list": [],
+      "banners": []
+    }
+  },
+  {
+    "route": "helper/levels",
+    "purpose": "Read level definitions",
+    "fields": "type:string?='' (empty all; consumption/gifter/charge/anchor); p:int?=1 (alias page); limit:int?=30 (1–100)",
+    "sample": {
+      "list": []
+    }
+  },
+  {
+    "route": "helper/globalUploadFile",
+    "purpose": "Request an upload plan; does not upload bytes",
+    "fields": "extension:string?=jpg; filename:string? (default file_<timestamp>.<extension>); folder:string?=uploads",
+    "sample": {
+      "provider": "server",
+      "path": "uploads/photo.jpg",
+      "url": "https://example.com/server_upload.php/uploads/photo.jpg?expires=123&token=SIGNED",
+      "upload_url": "https://example.com/server_upload.php/uploads/photo.jpg?expires=123&token=SIGNED",
+      "headers": []
+    }
+  },
+  {
+    "route": "user/index",
+    "purpose": "Fetch a profile; may record a profile visit",
+    "fields": "id:int?=current user (aliases user_id,touid)",
+    "sample": {
+      "user": {
+        "uid": 42,
+        "name": "Demo"
+      },
+      "profile": {
+        "uid": 42,
+        "name": "Demo"
+      }
+    }
+  },
+  {
+    "route": "user/search",
+    "purpose": "Search users",
+    "fields": "search:string?=''; p:int?=1 (alias page); limit:int?=30 (1–100)",
+    "sample": {
+      "list": []
+    }
+  },
+  {
+    "route": "user/attention",
+    "purpose": "Toggle following another user",
+    "fields": "id:int! (aliases touid,user_id); cannot be current user",
+    "sample": {
+      "button": "follow",
+      "following": false,
+      "user": {
+        "uid": 43
+      }
+    }
+  },
+  {
+    "route": "user/myMedals",
+    "purpose": "List current user's medals",
+    "fields": "No endpoint-specific fields",
+    "sample": {
+      "medals": []
+    }
+  },
+  {
+    "route": "user/useMedals",
+    "purpose": "Equip one owned medal, clearing previous selection",
+    "fields": "id:int?=0 (alias medal_id; 0 clears selection)",
+    "sample": {
+      "updated": true,
+      "user": {
+        "uid": 42
+      }
+    }
+  },
+  {
+    "route": "user/getProfileVisit",
+    "purpose": "List profile visitors",
+    "fields": "No endpoint-specific fields",
+    "sample": {
+      "list": []
+    }
+  },
+  {
+    "route": "user/getUsersAttention",
+    "purpose": "List followers or following",
+    "fields": "state:string?=following (followers selects incoming follows)",
+    "sample": {
+      "list": []
+    }
+  },
+  {
+    "route": "room/index",
+    "purpose": "List/search rooms",
+    "fields": "p:int?=1 (alias page); limit:int?=50 (1–100); search:string?=''; followOnly:int?=0 (1 followed hosts)",
+    "sample": {
+      "rooms": [],
+      "list": []
+    }
+  },
+  {
+    "route": "room/createRoom",
+    "purpose": "Create or return current user's room",
+    "fields": "title:string? (empty becomes Room <uid>); micLngs:int?=business.default_room_seats (fallback 9); type:int?=0; icon,bg:string?=''",
+    "sample": {
+      "room": {
+        "id": 7,
+        "uid": 42,
+        "title": "Demo room",
+        "seats": []
+      }
+    }
+  },
+  {
+    "route": "room/updateRoom",
+    "purpose": "Update a managed room",
+    "fields": "rid:int! (alias id); title,bg,icon,password:string?; type,allow_messages,allow_mic,carizma:int?; omitted fields unchanged; password=delete removes password",
+    "sample": {
+      "room": {
+        "id": 7,
+        "title": "Demo room",
+        "seats": []
+      }
+    }
+  },
+  {
+    "route": "room/backgroundList",
+    "purpose": "List room backgrounds",
+    "fields": "p:int?=1 (alias page); limit:int?=30 (1–100)",
+    "sample": {
+      "list": []
+    }
+  },
+  {
+    "route": "room/changeRoomSeatsLng",
+    "purpose": "Set seat count for a managed room",
+    "fields": "rid:int! (alias id); micLngs:int?=9 (aliases lng,count; clamped 1–20)",
+    "sample": {
+      "seats": []
+    }
+  },
+  {
+    "route": "live/startLive",
+    "purpose": "Start current user's room; creates it on first call",
+    "fields": "No endpoint-specific fields; if no room exists first call returns createRoom response, then call again",
+    "sample": {
+      "room": {
+        "id": 7,
+        "agora_channel": "room_7",
+        "agora_uid": 42,
+        "user_sw_token": "AGORA_TOKEN"
+      },
+      "owner": {
+        "uid": 42
+      },
+      "seats": [],
+      "usersCount": 1,
+      "coin_number": 0,
+      "state": "ok"
+    }
+  },
+  {
+    "route": "live/enterRoom",
+    "purpose": "Enter room and obtain Agora credentials",
+    "fields": "rid:int!; password:string?='' (required for password room unless manager)",
+    "sample": {
+      "room": {
+        "id": 7,
+        "agora_channel": "room_7",
+        "agora_uid": 42,
+        "user_sw_token": "AGORA_TOKEN"
+      },
+      "owner": {
+        "uid": 43
+      },
+      "seats": [],
+      "usersCount": 2,
+      "coin_number": 0,
+      "state": "ok"
+    }
+  },
+  {
+    "route": "live/leaveRoom",
+    "purpose": "Leave room and release seat",
+    "fields": "rid:int!",
+    "sample": {
+      "left": true,
+      "users_count": 1
+    }
+  },
+  {
+    "route": "live/giftList",
+    "purpose": "Read gift groups and combo counts",
+    "fields": "No endpoint-specific fields",
+    "sample": {
+      "gifts": [],
+      "combo": [
+        1,
+        7,
+        77,
+        777,
+        7777
+      ]
+    }
+  },
+  {
+    "route": "live/giftBackpack",
+    "purpose": "Read owned gifts",
+    "fields": "No endpoint-specific fields",
+    "sample": {
+      "gifts": []
+    }
+  },
+  {
+    "route": "live/sendGift",
+    "purpose": "Send a gift and debit balance/inventory",
+    "fields": "rid:int!; gift:int! (catalog gift ID); count:int?=1 (positive); toUsers:string! (comma-separated recipient IDs, e.g. 43,44); is_backpack:int?=0 (alias isBackpack, 1 uses inventory)",
+    "sample": {
+      "coins": 990,
+      "diamond": 0,
+      "coinsBack": 0,
+      "rocket": null
+    }
+  },
+  {
+    "route": "live/seatTake",
+    "purpose": "Take, request or leave a seat",
+    "fields": "rid:int!; seat:int?=0 (alias pos, zero-based); isUp:int?=0 (1 take; 0 leave); touid:int?=current user (alias uid; managing another user requires room manager)",
+    "sample": {
+      "seats": []
+    }
+  },
+  {
+    "route": "live/seatRequestAccept",
+    "purpose": "Accept/reject the pending request on a seat",
+    "fields": "rid:int!; seat:int?=0 (alias pos); accept:int?=9 (alias state; 0 rejects, nonzero accepts); manager required",
+    "sample": {
+      "updated": true,
+      "target": 43
+    }
+  },
+  {
+    "route": "live/seatState",
+    "purpose": "Change seat availability",
+    "fields": "rid:int!; seat:int?=0 (alias pos); state:int?=0 (alias mute, clamped 0–2); seat occupant or manager authorization applies",
+    "sample": {
+      "seats": []
+    }
+  },
+  {
+    "route": "live/seatMic",
+    "purpose": "Change microphone state",
+    "fields": "rid:int!; seat:int?=0 (alias pos); state:int?=0 (alias mute, clamped 0–2); 2 is manager-locked and only manager can unlock",
+    "sample": {
+      "seats": []
+    }
+  },
+  {
+    "route": "live/onlineUsers",
+    "purpose": "List Redis room presence",
+    "fields": "rid:int!",
+    "sample": {
+      "users": [],
+      "list": []
+    }
+  },
+  {
+    "route": "live/getMembersList",
+    "purpose": "List room members by role or online users",
+    "fields": "rid:int!; rule:int? (alias role; absent delegates onlineUsers); p:int?=1 (alias page); limit:int?=50 (1–100)",
+    "sample": {
+      "list": []
+    }
+  },
+  {
+    "route": "live/sendMessage",
+    "purpose": "Send room text through PHP then broadcast",
+    "fields": "rid:int!; msg:string?='' (display text); message:string?='' (alias content, separate legacy msg output). Send msg for the Flutter room UI",
+    "sample": {
+      "message": {
+        "type": "normal",
+        "text": "Hello",
+        "msg": "",
+        "person": {
+          "uid": 42,
+          "name": "Demo"
+        }
+      }
+    }
+  },
+  {
+    "route": "live/emojiList",
+    "purpose": "List seat emojis",
+    "fields": "No endpoint-specific fields",
+    "sample": {
+      "list": []
+    }
+  },
+  {
+    "route": "live/sendEmoji",
+    "purpose": "Broadcast a seat emoji",
+    "fields": "rid:int!; seat:int?=0; name:string?='' (catalog emoji name)",
+    "sample": {
+      "sent": true
+    }
+  },
+  {
+    "route": "live/clearChat",
+    "purpose": "Clear displayed room chat for listeners",
+    "fields": "rid:int!; manager required",
+    "sample": {
+      "cleared": true
+    }
+  },
+  {
+    "route": "live/clearRoomGifts",
+    "purpose": "Reset room gift counters and notify listeners",
+    "fields": "rid:int!",
+    "sample": {
+      "cleared": true
+    }
+  },
+  {
+    "route": "live/userAction",
+    "purpose": "Change target's room role",
+    "fields": "rid:int!; touid:int! (alias user_id); rule:int?=5 (alias role); hours:int?=0 (expiry stored only for roles 0,1,2); manager required",
+    "sample": {
+      "uid": 43,
+      "rule": 5,
+      "expires_at": null
+    }
+  },
+  {
+    "route": "live/ranking",
+    "purpose": "Compute ranking from transaction records",
+    "fields": "time:string?=daily (week/month supported); type:string?=gifter (anchor/rooms supported); rid:int?=0 (all rooms); limit:int?=50 (1–50); p:int?=1 (alias page)",
+    "sample": {
+      "list": []
+    }
+  },
+  {
+    "route": "livebox/send",
+    "purpose": "Create a timed room coin box",
+    "fields": "liveuid:int! (alias rid, room ID); coins:int!>0; people:int?=1; minutes:int?=10 (minimum 1); type:int?=1 (2 broadcasts across rooms)",
+    "sample": {
+      "done": 1,
+      "box": {
+        "id": 5,
+        "rid": 7,
+        "coins": 100
+      },
+      "red": {
+        "id": 5,
+        "rid": 7,
+        "coins": 100
+      },
+      "coins": 900
+    }
+  },
+  {
+    "route": "livebox/use",
+    "purpose": "Claim a box once eligible; coins in this response means remaining box coins",
+    "fields": "box_id:int! (alias id)",
+    "sample": {
+      "done": 1,
+      "reward": 10,
+      "coins": 90,
+      "rid": 7,
+      "people": 1
+    }
+  },
+  {
+    "route": "chat/index",
+    "purpose": "List private conversations",
+    "fields": "p:int?=1 (alias page); limit:int?=20 (1–50)",
+    "sample": {
+      "chats": [],
+      "list": [],
+      "page": 1,
+      "limit": 20
+    }
+  },
+  {
+    "route": "chat/getMessages",
+    "purpose": "Read a conversation and update read states",
+    "fields": "chat_id:int (alias id) or touid:int (aliases uid2,user_id), one required; p:int?=1 (alias page); limit:int?=20 (1–50)",
+    "sample": {
+      "messages": [],
+      "list": [],
+      "chat_id": 8,
+      "page": 1,
+      "limit": 20
+    }
+  },
+  {
+    "route": "chat/sendMessage",
+    "purpose": "Create a private message",
+    "fields": "chat_id:int or touid:int (aliases target_uid,user_id), one required; content:string?='' (alias message); image_url,video_url,voice_url:string?=''; provide text or uploaded media URL",
+    "sample": {
+      "isReadNow": false,
+      "message": {
+        "id": 10,
+        "chat_id": 8,
+        "uid": 42,
+        "content": "Hello"
+      },
+      "chat_id": 8
+    }
+  },
+  {
+    "route": "chat/delete",
+    "purpose": "Delete own message and update conversation preview",
+    "fields": "id:int! (aliases msgID,messageID)",
+    "sample": {
+      "deleted": true,
+      "messageID": 10,
+      "chat_id": 8,
+      "last_message": {
+        "id": 9,
+        "chat_id": 8
+      }
+    }
+  },
+  {
+    "route": "chat/addReaction",
+    "purpose": "Add/remove reaction",
+    "fields": "id:int! (alias message_id); emoji:string?=''; isDelete:int?=0 (alias delete, 1 removes)",
+    "sample": {
+      "updated": true,
+      "reactions": [],
+      "chat": {
+        "id": 10,
+        "chat_id": 8
+      }
+    }
+  },
+  {
+    "route": "chat/openOnlineChat",
+    "purpose": "Mark active conversation and acknowledge unread messages",
+    "fields": "chat_id:int (alias id) or touid:int (aliases uid2,user_id), one required",
+    "sample": {
+      "opened": true,
+      "chat_id": 8,
+      "message_ids": [],
+      "unread_count": 0
+    }
+  },
+  {
+    "route": "chat/closeOnlineChat",
+    "purpose": "Clear active private conversation presence",
+    "fields": "chat_id:int?=0 (alias id)",
+    "sample": {
+      "closed": true,
+      "chat_id": 8
+    }
+  },
+  {
+    "route": "post/index",
+    "purpose": "Read recent posts",
+    "fields": "touid:int?=0 (all users)",
+    "sample": {
+      "posts": [],
+      "list": []
+    }
+  },
+  {
+    "route": "post/add",
+    "purpose": "Create a post",
+    "fields": "title,description,url:string?='' (provide meaningful content and an uploaded URL for media)",
+    "sample": {
+      "post": {
+        "id": 5,
+        "uid": 42,
+        "title": "Hello"
+      }
+    }
+  },
+  {
+    "route": "post/like",
+    "purpose": "Toggle a post like",
+    "fields": "id:int! (alias post_id)",
+    "sample": {
+      "like": 1
+    }
+  },
+  {
+    "route": "post/getComments",
+    "purpose": "Read comments",
+    "fields": "id:int! (alias post_id)",
+    "sample": {
+      "comments": [],
+      "list": []
+    }
+  },
+  {
+    "route": "post/comment",
+    "purpose": "Add a comment",
+    "fields": "id:int! (alias post_id); comment:string?='' (alias content)",
+    "sample": {
+      "comment": {
+        "id": 6,
+        "post_id": 5,
+        "uid": 42,
+        "content": "Hello"
+      }
+    }
+  },
+  {
+    "route": "post/commentLike",
+    "purpose": "Toggle a comment like",
+    "fields": "id:int! (alias comment_id)",
+    "sample": {
+      "like": 1
+    }
+  },
+  {
+    "route": "post/deleteComment",
+    "purpose": "Soft-delete own comment",
+    "fields": "id:int!",
+    "sample": {
+      "deleted": true
+    }
+  },
+  {
+    "route": "gift/index",
+    "purpose": "Compatibility gift/sticker listing",
+    "fields": "type:string?=''",
+    "sample": {
+      "gifts": [],
+      "coins": 1000
+    }
+  },
+  {
+    "route": "shop/index",
+    "purpose": "Read available store items",
+    "fields": "type:int? (absent all types)",
+    "sample": {
+      "list": []
+    }
+  },
+  {
+    "route": "shop/backpack",
+    "purpose": "Read owned store inventory",
+    "fields": "type:int? (absent all types)",
+    "sample": {
+      "list": []
+    }
+  },
+  {
+    "route": "shop/buying",
+    "purpose": "Buy store item with coins",
+    "fields": "id:int! (alias item_id); touid:int?=current user (alias to_uid, gift recipient)",
+    "sample": {
+      "coins": 900,
+      "item": {
+        "id": 2,
+        "name": "Frame"
+      },
+      "user": {
+        "uid": 42
+      }
+    }
+  },
+  {
+    "route": "shop/activeItem",
+    "purpose": "Equip or unequip inventory",
+    "fields": "id:int! (alias inventory_id; use owned inventory ID, not catalog ID); active:int?=0 (1 equip)",
+    "sample": {
+      "updated": true,
+      "user": {
+        "uid": 42
+      }
+    }
+  },
+  {
+    "route": "shop/sendFromBackpack",
+    "purpose": "Compatibility stub: returns success without transferring an item",
+    "fields": "No fields consumed; no inventory mutation implemented",
+    "sample": {
+      "sent": true
+    }
+  },
+  {
+    "route": "shop/vipList",
+    "purpose": "Read packages and ownership",
+    "fields": "No endpoint-specific fields",
+    "sample": {
+      "list": [],
+      "vip": []
+    }
+  },
+  {
+    "route": "shop/vipBuying",
+    "purpose": "Buy VIP for self or another user",
+    "fields": "id:int (alias vip_id) or num:int, one required; touid:int?=current user (alias to_uid)",
+    "sample": {
+      "coins": 500,
+      "vip": {
+        "id": 1,
+        "num": 1,
+        "active": 1
+      },
+      "user": {
+        "uid": 42
+      }
+    }
+  },
+  {
+    "route": "shop/vipChangeActive",
+    "purpose": "Activate/deactivate an owned unexpired VIP",
+    "fields": "id:int (alias vip_id) or num:int, one required; active:int?=1 (0 deactivate)",
+    "sample": {
+      "updated": true,
+      "user": {
+        "uid": 42
+      },
+      "vip": null,
+      "list": []
+    }
+  },
+  {
+    "route": "cash/index",
+    "purpose": "Read wallet balances and exchange settings",
+    "fields": "No endpoint-specific fields",
+    "sample": {
+      "coins": 1000,
+      "diamond": 0,
+      "votes": 0,
+      "total": 0,
+      "dollar": 0,
+      "dollar_earnings": 0,
+      "cash_min": 1,
+      "cash_rate": 15000,
+      "exchange_rate": 15000,
+      "diamond_rate": 6,
+      "cash_start": 1,
+      "cash_end": 31,
+      "cash_max_times": 10,
+      "you_cash_count": 0,
+      "types": [],
+      "business": {}
+    }
+  },
+  {
+    "route": "cash/sendCoins",
+    "purpose": "Convert earnings balance into coins for another user",
+    "fields": "to_uid:int! (aliases touid,uid; cannot be self); coins:int!>0 (alias amount)",
+    "sample": {
+      "coins": 1000,
+      "diamond": 0,
+      "total": 0,
+      "dollar": 0,
+      "dollar_earnings": 0
+    }
+  },
+  {
+    "route": "cash/exchangeDiamond",
+    "purpose": "Exchange diamonds to coins",
+    "fields": "diamond:int!>0 (alias amount)",
+    "sample": {
+      "coins": 1006,
+      "diamond": 0,
+      "votes": 0,
+      "total": 0,
+      "dollar": 0,
+      "dollar_earnings": 0
+    }
+  },
+  {
+    "route": "cash/add_request",
+    "purpose": "Legacy withdrawal request handler; not a recharge purchase",
+    "fields": "amount:number!>0 (alias money); accountId:int?=0 (alias account_id); agency_id:int?=0 (alias agencyId); currency:string?=coins; note:string? (defaults account:<id> when account supplied)",
+    "sample": {
+      "id": 12,
+      "created": true,
+      "coins": 1000,
+      "diamond": 0,
+      "dollar_earnings": 0
+    }
+  },
+  {
+    "route": "cash/my_cash_accounts",
+    "purpose": "List legacy payout accounts",
+    "fields": "No endpoint-specific fields",
+    "sample": {
+      "list": []
+    }
+  },
+  {
+    "route": "cash/charge_agency",
+    "purpose": "List active agencies",
+    "fields": "No endpoint-specific fields",
+    "sample": {
+      "list": []
+    }
+  },
+  {
+    "route": "cash/cash_request_list",
+    "purpose": "Read current user's legacy withdrawal requests",
+    "fields": "No endpoint-specific fields",
+    "sample": {
+      "list": []
+    }
+  },
+  {
+    "route": "cash/add_cash_account",
+    "purpose": "Create a legacy payout account",
+    "fields": "type,name,account:string?='' (provide all three for usable record)",
+    "sample": {
+      "id": 1,
+      "account": {
+        "id": 1,
+        "name": "Demo"
+      }
+    }
+  },
+  {
+    "route": "cash/delete_cash_account",
+    "purpose": "Delete own legacy payout account",
+    "fields": "id:int!",
+    "sample": {
+      "deleted": true
+    }
+  },
+  {
+    "route": "payment/index",
+    "purpose": "Read recharge products for the platform billing UI",
+    "fields": "No endpoint-specific fields",
+    "sample": {
+      "packages": [],
+      "plans": [],
+      "recharge_open": 1
+    }
+  },
+  {
+    "route": "payment/pay",
+    "purpose": "Verify platform purchase and credit once",
+    "fields": "provider:string?=google (alias type; apple for iOS); product_id:string! (alias android_product_id); token:string! (alias purchaseToken; Play purchase token or Apple receipt base64)",
+    "sample": {
+      "id": 12,
+      "order_id": "EXAMPLE_ORDER",
+      "coins": 1100,
+      "diamond": 0,
+      "user": {
+        "uid": 42
+      }
+    }
+  },
+  {
+    "route": "payment/userLog",
+    "purpose": "Read current user's payment history",
+    "fields": "No endpoint-specific fields",
+    "sample": {
+      "list": []
+    }
+  },
+  {
+    "route": "guild/index",
+    "purpose": "List agencies or read one agency and its statistics",
+    "fields": "id:int?=0 (alias guild_id, 0 lists agencies); uid:int?=current user (membership lookup for single agency)",
+    "sample": {
+      "list": [],
+      "guilds": []
+    }
+  },
+  {
+    "route": "guild/usersList",
+    "purpose": "Read agency members",
+    "fields": "id:int! (alias guild_id); p:int?=1 (alias page); limit:int?=50 (1–100)",
+    "sample": {
+      "list": []
+    }
+  },
+  {
+    "route": "guild/requestUsersList",
+    "purpose": "Read agency join requests",
+    "fields": "id:int! (alias guild_id); p:int?=1 (alias page); limit:int?=50 (1–100)",
+    "sample": {
+      "list": []
+    }
+  },
+  {
+    "route": "guild/rooms",
+    "purpose": "Read agency rooms",
+    "fields": "id:int! (alias guild_id); p:int?=1 (alias page); limit:int?=50 (1–100)",
+    "sample": {
+      "rooms": [],
+      "list": []
+    }
+  },
+  {
+    "route": "guild/search",
+    "purpose": "Search agencies",
+    "fields": "search:string?='' (alias name)",
+    "sample": {
+      "list": []
+    }
+  },
+  {
+    "route": "guild/addRequest",
+    "purpose": "Request agency membership",
+    "fields": "id:int! (alias guild_id)",
+    "sample": {
+      "requested": true,
+      "user": {
+        "uid": 42
+      }
+    }
+  },
+  {
+    "route": "guild/requestState",
+    "purpose": "Update membership request",
+    "fields": "request_id:int (alias id) or touid:int (aliases uid,user_id) with guild_id:int (alias agency_id; absent resolves owned agency); state:int?=9 (9 accepts a request, 0 removes membership; other states recorded on the request)",
+    "sample": {
+      "updated": true
+    }
+  },
+  {
+    "route": "guild/update",
+    "purpose": "Update an agency owned by current user",
+    "fields": "id:int? (alias agency_id, absent resolves owned agency); name,notice,description,icon:string? (omitted unchanged)",
+    "sample": {
+      "agency": {
+        "id": 3,
+        "name": "Demo agency"
+      }
+    }
+  },
+  {
+    "route": "rocket/index",
+    "purpose": "Read Rocket tiers, current progress and reset countdown",
+    "fields": "rid:int?=0 (alias liveuid; room ID, fallback owner UID lookup)",
+    "sample": {
+      "levels": [],
+      "list": [],
+      "myLevel": null,
+      "rocket_level": null,
+      "live": null,
+      "sec": 3600
+    }
+  },
+  {
+    "route": "rocket/ranking",
+    "purpose": "Read current day's Rocket contributors",
+    "fields": "rid:int?=0 (alias liveuid; 0 all rooms)",
+    "sample": {
+      "list": [],
+      "sec": 3600
+    }
+  },
+  {
+    "route": "notification/index",
+    "purpose": "Read notifications and mark returned personal records read",
+    "fields": "p:int?=1 (alias page); limit:int?=20 (1–50); type:string or array? (alias types; comma-separated string or actual array of supported notification types, not a JSON-encoded string)",
+    "sample": {
+      "list": [],
+      "page": 1,
+      "limit": 20,
+      "unread_count": 0
+    }
+  },
+  {
+    "route": "notification/settings",
+    "purpose": "Read push preferences",
+    "fields": "No endpoint-specific fields",
+    "sample": {
+      "settings": {
+        "live_started": true,
+        "new_follower": true,
+        "post_interaction": true,
+        "store_item_or_vip": true,
+        "private_message": true
+      }
+    }
+  },
+  {
+    "route": "notification/unreadCount",
+    "purpose": "Read notification badge count",
+    "fields": "No endpoint-specific fields",
+    "sample": {
+      "unread_count": 0
+    }
+  },
+  {
+    "route": "notification/updateSettings",
+    "purpose": "Update push preferences",
+    "fields": "settings:object? (or JSON string or top-level fields); keys live_started,new_follower,post_interaction,store_item_or_vip,private_message; values 0/1 or boolean; omitted unchanged",
+    "sample": {
+      "settings": {
+        "live_started": true,
+        "new_follower": true,
+        "post_interaction": true,
+        "store_item_or_vip": true,
+        "private_message": false
+      }
+    }
+  },
+  {
+    "route": "media/videoCreate",
+    "purpose": "Register an already uploaded video",
+    "fields": "description:string?=''; url:string?='' (alias video); thum,gif:string?=''; multi_url:string?='[]' (JSON-encoded array); duration:number?=0; width,height:int?=0",
+    "sample": {
+      "video": {
+        "id": 5,
+        "uid": 42,
+        "url": "https://example.com/video.mp4",
+        "state": 1
+      }
+    }
+  },
+  {
+    "route": "media/videoUploadPlan",
+    "purpose": "Get upload locations for video variants and thumbnail",
+    "fields": "No endpoint-specific fields; this does not transcode video",
+    "sample": {
+      "provider": "server",
+      "qualities": [
+        {
+          "quality": "360p",
+          "path": "videos/42/123/360p.mp4",
+          "url": "https://example.com/server_upload.php/videos/42/123/360p.mp4?expires=123&token=SIGNED"
+        }
+      ],
+      "thumbnail_path": "videos/42/123/thumb.jpg",
+      "thumbnail_url": "https://example.com/server_upload.php/videos/42/123/thumb.jpg?expires=123&token=SIGNED",
+      "headers": []
+    }
+  },
+  {
+    "route": "cp/ranking",
+    "purpose": "Compatibility stub: empty result",
+    "fields": "No fields consumed",
+    "sample": {
+      "list": []
+    }
+  },
+  {
+    "route": "cp/changeCpState",
+    "purpose": "Compatibility stub: no relationship state changes",
+    "fields": "No fields consumed",
+    "sample": {
+      "updated": true
+    }
+  },
+  {
+    "route": "cp/useCard",
+    "purpose": "Compatibility stub: no card use implemented",
+    "fields": "No fields consumed",
+    "sample": {
+      "used": true
+    }
+  },
+  {
+    "route": "admin/login",
+    "purpose": "Create separate admin session",
+    "fields": "email:string!; password:string!",
+    "sample": {
+      "admin": {
+        "id": 2,
+        "name": "Moderator",
+        "email": "moderator@example.com",
+        "roles": [],
+        "permissions": [
+          "dashboard.view"
+        ]
+      },
+      "admin_token": "ADMIN_SESSION_TOKEN"
+    }
+  },
+  {
+    "route": "admin/logout",
+    "purpose": "Revoke the cookie-backed admin session",
+    "fields": "No endpoint-specific fields; preserve session cookie from login",
+    "sample": {
+      "logout": true
+    }
+  },
+  {
+    "route": "admin/me",
+    "purpose": "Read admin identity and permissions",
+    "fields": "No endpoint-specific fields; dashboard.view required",
+    "sample": {
+      "admin": {
+        "id": 2,
+        "name": "Moderator",
+        "permissions": [
+          "dashboard.view"
+        ]
+      }
+    }
+  },
+  {
+    "route": "admin/index",
+    "purpose": "Dashboard counters",
+    "fields": "No endpoint-specific fields; dashboard.view required",
+    "sample": {
+      "users": 0,
+      "rooms": 0,
+      "active_rooms": 0,
+      "vip_users": 0,
+      "store_items": 0,
+      "recent_transactions": [],
+      "recent_reports": []
+    }
+  },
+  {
+    "route": "admin/table",
+    "purpose": "Read an allowed management table",
+    "fields": "table:string!; p:int?=1 (alias page); limit:int? (table-specific default, max 200); see table catalogue for permission",
+    "sample": {
+      "list": [],
+      "rows": [],
+      "page": 1,
+      "limit": 50
+    }
+  },
+  {
+    "route": "admin/saveTable",
+    "purpose": "Create/update an allowed management record",
+    "fields": "table:string!; id:int?=0 (0 inserts); permitted table fields only, listed below; table permission required",
+    "sample": {
+      "id": 5,
+      "saved": true
+    }
+  },
+  {
+    "route": "admin/deleteTable",
+    "purpose": "Delete or disable an allowed record",
+    "fields": "table:string!; id:int!; table-specific permission required; agencies requires agencies.delete",
+    "sample": {
+      "deleted": true
+    }
+  },
+  {
+    "route": "admin/settings",
+    "purpose": "Read application settings",
+    "fields": "No endpoint-specific fields; settings.view required",
+    "sample": {
+      "list": []
+    }
+  },
+  {
+    "route": "admin/saveSetting",
+    "purpose": "Save application setting",
+    "fields": "setting_key:string!; setting_value:string?=''; group_key:string?=app; is_secret:int?=0; settings.manage required",
+    "sample": {
+      "saved": true
+    }
+  },
+  {
+    "route": "admin/rechargeState",
+    "purpose": "Legacy withdrawal review despite the route name",
+    "fields": "id:int!; status:int?=9 (valid 0,1,2,3,9); transactions.manage required",
+    "sample": {
+      "updated": true,
+      "request": {
+        "id": 12
+      }
+    }
+  }
+]
